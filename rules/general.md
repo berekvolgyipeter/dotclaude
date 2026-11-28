@@ -65,4 +65,4 @@ Treat documentation as part of the work, not an afterthought: READMEs, inline do
 
 ## Rules Awareness
 
-When the user asks about rules, coding standards, or conventions — list `~/.claude/rules/` for user-level rules, and check `.claude/rules/` and `.claude/CLAUDE.md` in the current project for project-level rules. Use each rule's filename, H1 and `paths:` frontmatter to identify which rules are relevant, then read and answer from those files. Do not guess at rule content from memory.
+When the user asks about rules, coding standards, or conventions — list `~/.claude/rules/` for user-level rules, and check `.claude/rules/` and the project's instructions (`~/.claude/shared/project-instructions.md` says where they live) in the current project for project-level rules. Use each rule's filename, H1 and `paths:` frontmatter to identify which rules are relevant, then read and answer from those files. Do not guess at rule content from memory.

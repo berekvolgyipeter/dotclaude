@@ -38,7 +38,7 @@ flowchart LR
     Ready -->|short instruction| Impl
     Ready -->|one behavior, test-first| TDD[tdd]
     Impl -->|seams to test| TDD
-    Impl -->|stage, then review once| CR[review-changes]
+    Impl -->|stage, review, then review the fixes| CR[review-changes]
     CR -->|findings, decided alone| Impl
     Impl -->|deviations, skipped findings| Rec([Execution Record or final report])
 ```
@@ -149,6 +149,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/planning-context.md](shared/planning-context.md) | Glossary, ADR and rule loading plus the change folder layout, shared by the planning artifacts |
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
 | [shared/codebase-design.md](shared/codebase-design.md) | The deep-module vocabulary and principles for designing and discussing a module's shape |
+| [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -248,7 +249,6 @@ Only a listed set of tools that can't work inside the sandbox run outside it —
 ### Prerequisites
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed
-- Project-level Claude memory lives at `.claude/CLAUDE.md` (not a root-level `CLAUDE.md`) — commands and agents that read or write project memory assume this path
 - Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is asked to run the project's own commands
 
 ### Installation

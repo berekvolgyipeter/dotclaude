@@ -33,8 +33,8 @@ rule file. A rule applies when its `paths:` globs match a changed file (e.g. any
 them. **Read each applicable rule file in full**; the subagents need the actual rule content. Note which rules are
 test rules (their `paths:` match only test files, e.g. `py-test.md`).
 
-**The repo's instructions.** Read every `CLAUDE.md` and `AGENTS.md` at CHANGE_SET_ROOT and in its `.claude/` folder,
-as written — don't follow the files they import. They state how this repo is meant to be written.
+**The repo's instructions.** Read them from CHANGE_SET_ROOT as `~/.claude/shared/project-instructions.md` says. They
+state how this repo is meant to be written.
 
 Where a project file and a user rule conflict, the project file wins. Leave the overridden part of the user rule out
 of what you pass on. Keep the loaded content available to paste verbatim into the reviewers' Standards.

@@ -46,7 +46,7 @@ A single offhand correction in an otherwise smooth conversation may not warrant 
 
 Learnings live at two levels:
 - **User-level** (`~/.claude/`) — shared across all projects (rules, skills, commands, agents, hooks, output styles)
-- **Project-level** (`.claude/`) — specific to the current project (CLAUDE.md, rules, skills, commands, agents)
+- **Project-level** (the project's instructions file and `.claude/`) — specific to the current project (CLAUDE.md, rules, skills, commands, agents)
 
 ### Step 1: Scan for Learnings
 
@@ -101,12 +101,12 @@ Permission changes go to the user's settings file `~/.claude/settings.json` — 
 
 ### Step 4: Determine Target File(s)
 
-Decide whether a learning is **universal** (applies to all projects → user-level `~/.claude/`) or **project-specific** (→ project-level `.claude/`).
+Decide whether a learning is **universal** (applies to all projects → user-level `~/.claude/`) or **project-specific** (→ project-level: the project's instructions file and `.claude/`).
 
 **Rule files (user-level `~/.claude/`):** list `~/.claude/rules/` — each file's name and H1 name its topic, and its `paths:` frontmatter (if any) names the files it applies to. Pick the rule whose topic and paths fit the learning.
 
-**Rule files (project-level `.claude/`):**
-- **Project specific details** → `.claude/CLAUDE.md`
+**Rule files (project-level):**
+- **Project specific details** → the project's instructions file, as `~/.claude/shared/project-instructions.md` says
 - **Project-specific rules** → `.claude/rules/<topic>.md`
 
 **Automation definition files** (at either level):
@@ -170,7 +170,7 @@ Rule files accumulate institutional knowledge that's hard to reconstruct, so tre
 
 **Scenario 2: Agent missed project-specific pattern**
 - Learning: Project uses specific error handling pattern agent didn't follow
-- Target: `.claude/CLAUDE.md`
+- Target: the project's instructions file
 - Update: Document the project-specific error handling pattern
 
 **Scenario 3: Skill produced incomplete output**
