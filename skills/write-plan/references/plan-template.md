@@ -30,7 +30,7 @@ The problem and the solution in 1–3 lines, from the user's perspective. What d
 
 ## Before You Start
 
-Include when material. What the executor must know before writing code: the branch and what it starts from, and constraints on rollout such as older clients that must keep working or a deploy order.
+Include when material. What the executor must know before writing code: constraints on rollout such as older clients that must keep working or a deploy order.
 
 ## Requirements
 

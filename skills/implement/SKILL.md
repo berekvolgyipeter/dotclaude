@@ -51,7 +51,6 @@ Once answered, treat them as approved, as with a plan. With nothing left open, a
 
 ULTRATHINK about dependencies and order:
 
-- Set up what Before You Start asks for (branch, base) first.
 - Order the modules so each builds on what it depends on — no backtracking. Where the dependencies leave a choice, take the riskiest work first, so a wrong assumption surfaces before much is built on it.
 - For each seam to test, list the behaviors to drive out, smallest first.
 - Create a TodoWrite list: one item per behavior at a tested seam, one per change for the rest.
