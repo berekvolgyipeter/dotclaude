@@ -30,7 +30,7 @@ The problem and the solution in 1–3 lines, from the user's perspective. What d
 
 ## Before You Start
 
-Include when material. What the executor must know before writing code: the branch and what it starts from, how the work ships (one commit, one MR, several), and constraints on rollout such as older clients that must keep working or a deploy order.
+Include when material. What the executor must know before writing code: the branch and what it starts from, and constraints on rollout such as older clients that must keep working or a deploy order.
 
 ## Requirements
 
@@ -52,10 +52,6 @@ For each module:
 ## Output Structure
 
 Include only when the plan creates new folders. A folder tree of the new layout, so a reader sees its shape before the per-module details. The tree shows the intended shape; the implementer may adjust it if the code reveals a better one, and records why.
-
-## Phases
-
-Include only when the work ships in several commits or MRs. One numbered line per phase: what it delivers, which phases it depends on, and that the system still works after it.
 
 ## Key Decisions
 
@@ -79,6 +75,6 @@ Include when material. Research URLs and library gotchas (the *why*, not just th
 
 ## Execution Record
 
-Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built, a finished phase — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and whether the goal is reached.
+Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and whether the goal is reached.
 
 </plan-template>

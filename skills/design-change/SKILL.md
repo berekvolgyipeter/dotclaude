@@ -51,6 +51,9 @@ than the one the user started from.
 
 ### 2. Discuss the design
 
+- Start from the smallest design that reaches the goal; add a part only when you can name the problem it solves.
+- When the change is too big for one plan, one implement run and one commit, suggest splitting it into several
+  designs.
 - Prefer what already exists: an existing mechanism, queue, setting or pattern beats a new one.
 - Fix at the root cause, in the component that owns the problem, over a workaround in the caller.
 - Look at how a well-known system solves the same problem (for example Claude / Anthropic's API, Kubernetes, a

@@ -16,14 +16,13 @@ Split the arguments into tokens:
 
 - A token matching a candidate's path or directory name → the **repo** to use.
 - In PR mode, a token naming a branch that exists on origin (`git -C <root> rev-parse --verify --quiet origin/<token>`) → the **base** branch.
-- In since mode, the token after `since` → the **ref** to compare against.
 - All remaining text → the **focus hint** (only callers that use one).
 
 ### 3. Keep candidates with changes
 
 - **Delta mode:** `git -C <root> status --porcelain` is non-empty.
 - **PR mode:** the root is on a branch with commits ahead of its base: `git -C <root> rev-list --count origin/<base>..HEAD` is above 0. The base is the one from the arguments, else the remote default branch (`git -C <root> symbolic-ref --short refs/remotes/origin/HEAD`, minus `origin/`), else whichever of `main`/`master` exists on origin (`git -C <root> rev-parse --verify --quiet origin/<name>`). If none resolves, stop and ask the user to name the base branch.
-- **Since mode:** the ref resolves to a commit in the root (`git -C <root> rev-parse --verify --quiet <ref>^{commit}`), and the working tree differs from its **since base** or has untracked files: `git -C <root> diff --quiet <since base>` fails, or `git -C <root> ls-files --others --exclude-standard` is non-empty. The since base is the ref itself when it is an ancestor of HEAD or HEAD is an ancestor of it (`git -C <root> merge-base --is-ancestor`, either way round — the second covers a `git stash create` snapshot); otherwise `git -C <root> merge-base HEAD <ref>`, so a branch that moved on since the work split off does not pull its new commits into the change set. If the ref resolves in no candidate — or not in the repo the arguments name — stop and say the ref `<ref>` does not resolve to a commit.
+- **Unstaged mode:** `git -C <root> status --porcelain` shows a line whose second column is not a space — an unstaged edit, or `??` for an untracked file.
 
 ### 4. Pick one
 
@@ -41,9 +40,9 @@ Address the chosen root with `git -C <root>`; never `cd`.
 - **DIFF_BASE**:
   - Delta mode: `HEAD`.
   - PR mode: `git -C <root> merge-base HEAD origin/<base>`.
-  - Since mode: the since base from step 3, as a commit (`git -C <root> rev-parse <since base>^{commit}`).
-- **Changed files** — `git -C <root> diff --name-status -M <DIFF_BASE>`, so each file's status (added, modified, deleted, renamed) is known. In PR and since modes this compares the working tree, so uncommitted edits are included — the change set covers what the commits will contain once they are made.
+  - Unstaged mode: none — the working tree is compared against the index, so staged work is left out. Every `git diff <DIFF_BASE>` below then runs with no base (`git -C <root> diff -M -- <file>`), and a file's old content is its staged version, `git -C <root> show :<file>`.
+- **Changed files** — `git -C <root> diff --name-status -M <DIFF_BASE>`, so each file's status (added, modified, deleted, renamed) is known. In PR mode this compares the working tree, so uncommitted edits are included — the change set covers what the commits will contain once they are made.
 - **Untracked files** — `git -C <root> ls-files --others --exclude-standard`.
-- **Commits** (PR and since modes) — `git -C <root> log --oneline <DIFF_BASE>..HEAD`.
+- **Commits** (PR mode) — `git -C <root> log --oneline <DIFF_BASE>..HEAD`.
 
 Read per-file diffs on demand with `git -C <root> diff -M <DIFF_BASE> -- <file>`; read untracked files directly. A deleted file has no current content — its diff is all there is.

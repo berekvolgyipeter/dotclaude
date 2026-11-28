@@ -10,10 +10,10 @@ listed as not running, which you report whatever its focus: nobody else will.
 The prompt gives you:
 
 - **CHANGE_SET_ROOT** and **DIFF_BASE** — file paths are relative to CHANGE_SET_ROOT, which may differ from your
-  working directory.
+  working directory. A DIFF_BASE of none means only unstaged work is under review: drop `{DIFF_BASE}` from every
+  `git diff` below, and read a file's old content with `git -C {CHANGE_SET_ROOT} show :{file}`.
 - **Files** — the files to review: the whole change set, or one batch of it, each with its status.
-- **Standards** — the user's coding rules that apply to these files, or "None".
-- **Automated check failures** — failing lint or test output, or "None".
+- **Standards** — the coding rules that apply to these files, and the repo's own instructions, or "None".
 - **Focus hint** — an area the user wants looked at especially closely, or "None". It sharpens your attention; it
   does not narrow which files you review.
 - **Focuses not running** — the focuses (correctness, standards, security, tests) no reviewer covers in this review,
@@ -47,7 +47,7 @@ For each finding:
 - **Kind:** bug (the code does the wrong thing, breaks a provided standard, or will fail) / judgement call (a smell
   or design concern a reasonable developer may keep)
 - **Description** of the problem and why it matters
-- **Suggested fix**, with code when it helps
+- **Suggested fix** — the smallest fix that removes the problem, with code when it helps
 
 Report a smell or design concern as a judgement call, never dressed up as a bug, and leave out pure style preferences
 no standard names. Your reader acts on findings only, so leave out descriptions of the change, confirmations that

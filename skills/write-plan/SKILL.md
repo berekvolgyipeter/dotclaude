@@ -59,7 +59,7 @@ Check the draft and fix every issue in place before saving:
 1. **Goal** — the plan reaches the goal from the design or the conversation, not only the literal request.
 2. **Coverage** — every requirement maps to a module or decision.
 3. **Layout** — each module's location keeps its pieces together, following the repo's existing layout where that layout does; new folders appear in Output Structure.
-4. **Consistency** — TL;DR, Goal, Requirements, Module Map, Phases and Testing Strategy agree; the modules can be built in order without backtracking; nothing strays into Out of Scope.
+4. **Consistency** — TL;DR, Goal, Requirements, Module Map and Testing Strategy agree; the modules can be built in order without backtracking; nothing strays into Out of Scope.
 5. **References exist** — every module, test, pattern and URL the plan names exists; verify with `grep`/`find`/Read.
 6. **Rules** — nothing contradicts a rule, glossary term or ADR loaded in Step 2.
 7. **No speculation** — no feature, abstraction, flag or fallback the requirements don't need, and no error path that hides a failure behind a default or empty result.

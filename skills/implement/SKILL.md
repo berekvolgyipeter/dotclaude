@@ -18,7 +18,7 @@ Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user
 
 Use the first that applies:
 
-1. **A plan** — a plan file, or a change folder holding one, named in the request. When the folder holds one plan per repo, build only the one the request names; if it names none, ask which before anything else, since nothing can start without it. Work inside that plan's repo: test, lint and review all run there. Follow its Requirements and Module Map, and whichever of Before You Start, Output Structure, Phases, Key Decisions, Testing Strategy, Deferred to Implementation and Out of Scope it includes. The user confirmed its interfaces (Module Map) and the seams and behaviors to test (Testing Strategy) while it was written: treat those as approved and don't ask again. When the plan's Execution Record has entries but no `Complete` entry, an earlier run was cut short: read the record and the changes against the base (from Before You Start, else the branch's merge-base with the default branch), work out what is already built, and continue from there rather than starting over.
+1. **A plan** — a plan file, or a change folder holding one, named in the request. When the folder holds one plan per repo, build only the one the request names; if it names none, ask which before anything else, since nothing can start without it. Work inside that plan's repo: test, lint and review all run there. Follow its Requirements and Module Map, and whichever of Before You Start, Output Structure, Key Decisions, Testing Strategy, Deferred to Implementation and Out of Scope it includes. The user confirmed its interfaces (Module Map) and the seams and behaviors to test (Testing Strategy) while it was written: treat those as approved and don't ask again. When the plan's Execution Record has entries but no `Complete` entry, an earlier run was cut short: read the record and the uncommitted changes, work out what is already built, and continue from there rather than starting over.
 2. **The conversation** — a change discussed and settled in this session. Build from it; don't re-interview the user for what you already have.
 3. **The request alone** — a short instruction.
 
@@ -26,7 +26,7 @@ If there is no input at all, ask what to build and stop.
 
 Size a bare instruction before building: scan the area it touches, then pick its route. Whether behavior changes decides it, not the file count.
 
-- **Trivial** — no behavior change (a typo, a rename, config that changes no behavior). Build it directly without asking anything, run step 5, and report as in step 7; skip the todo list, `tdd` and the review.
+- **Trivial** — no behavior change (a typo, a rename, config that changes no behavior). Build it directly without asking anything, run step 5, stage everything (`git -C <root> add -A`), and report as in step 7; skip the todo list, `tdd` and the review.
 - **Large** — cross-cutting, architectural decisions, or touching auth, payments or migrations. Recommend planning it with `write-plan` first, in the opening message at the end of step 2; if the user chooses to plan, stop there.
 - **Anything between** — go on as below.
 
@@ -52,7 +52,7 @@ Once answered, treat them as approved, as with a plan. With nothing left open, a
 ULTRATHINK about dependencies and order:
 
 - Set up what Before You Start asks for (branch, base) first.
-- With Phases, work phase by phase, leaving the system working after each; within a phase, order the modules so each builds on what it depends on — no backtracking. Where the dependencies leave a choice, take the riskiest work first, so a wrong assumption surfaces before much is built on it.
+- Order the modules so each builds on what it depends on — no backtracking. Where the dependencies leave a choice, take the riskiest work first, so a wrong assumption surfaces before much is built on it.
 - For each seam to test, list the behaviors to drive out, smallest first.
 - Create a TodoWrite list: one item per behavior at a tested seam, one per change for the rest.
 
@@ -71,7 +71,7 @@ Invoke the `tdd` skill and drive each seam to test through its red-green loop, o
 - **Small** — a renamed function, a missing helper, an extra parameter. Adapt, and record it as a deviation.
 - **Large** — it would change the goal, an agreed interface, a Key Decision or the scope. Stop and ask the user before going on: say what you found and recommend an answer.
 
-**Record.** Record each call you make for the user the moment you make it — a deviation, the answer to a deferred item, a skipped review finding, something considered and not built, a finished phase — as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan, otherwise in a list for the final report. The cost line tells the user which calls to double-check; with a plan, writing it straight away also keeps the record if the session is cut short.
+**Record.** Record each call you make for the user the moment you make it — a deviation, the answer to a deferred item, a skipped review finding, something considered and not built — as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan, otherwise in a list for the final report. The cost line tells the user which calls to double-check; with a plan, writing it straight away also keeps the record if the session is cut short.
 
 ## 5. Test and Lint
 
@@ -79,19 +79,23 @@ Invoke the `tdd` skill and drive each seam to test through its red-green loop, o
 - Run the full test suite — the `test` command, or for `none` the project's documented runner (`pytest`, `npm test`, `cargo test`, etc.). Fix failures by fixing code, never by weakening or deleting tests.
 - Run the linter — the `lint` command, or for `none` the documented lint, format and type-check commands — and fix every error.
 - Re-run until both pass clean.
-- A failure that also happens without your change is pre-existing: record it and leave it alone. Check it at the base in a separate worktree, or by confirming it touches nothing you changed — never stash, reset or switch branches, since the uncommitted work is the user's to review. The one exception is the review's `git stash create` snapshot: it only records the work and leaves the working tree and index untouched.
+- A failure that also happens without your change is pre-existing: record it and leave it alone. Check it at the base in a separate worktree, or by confirming it touches nothing you changed — never stash, reset or switch branches, since the uncommitted work is the user's to review.
 - When the project has neither a test runner nor a linter, record that and carry it into the report.
 
 ## 6. Review
 
-Review in at most two rounds, so the review cannot loop.
+Review once, so the review cannot loop.
 
-1. **First round.** Invoke the `review-changes` skill with the repo's root, then the first argument that applies, so phases already committed are included, and wait for its findings — it runs in the background:
-   - `since <base>` with the base from Before You Start;
-   - `since <merge-base>` — the branch's merge-base with the default branch — when earlier phases of this plan are already committed;
-   - no argument: the uncommitted changes against the last commit.
-2. **Fix.** Judge each finding against the goal and the plan. Fix every bug that holds up, taking the snapshot `review-changes` describes first. A judgement call you may skip — record it with a one-line reason. Then repeat step 5.
-3. **Second round** — only when the first round brought fixes. Invoke `review-changes` with `<root> since <snapshot>`. Fix and repeat step 5 as in the first round, then stop reviewing: record every finding still open for the final report.
+1. **Stage.** Once lint and tests pass, stage everything: `git -C <root> add -A`. The review's fixes then stay unstaged, apart from the built work.
+2. **Review.** Invoke the `review-changes` skill with the repo's root — it reviews all uncommitted work against the last commit — and wait for its findings; it runs in the background.
+3. **Sort and decide.** Judge each finding against the goal, the plan, the design and the conversation, and decide alone — don't ask the user. Sort each one:
+   - **misread** — the reviewer got the code or its purpose wrong: no change;
+   - **actionable** — true and worth acting on: fix it with the smallest fix that removes the problem;
+   - **trade-off** — true, but already accepted by the design, the plan or the conversation — a finding against a settled decision is one: no change;
+   - **noise** — no change.
+
+   Skip an actionable fix that adds more complexity than the harm it removes. Record each finding you don't fix with its sort and a one-line reason. A fix that would change the goal, an agreed interface, a Key Decision or the scope is a large mismatch: stop and ask, as in step 4.
+4. **Recheck.** Repeat step 5. Leave the fixes unstaged, and don't review again.
 
 ## 7. Verify and Report
 
@@ -99,4 +103,4 @@ Review in at most two rounds, so the review cannot loop.
 - Confirm each agreed behavior is covered by a test at its seam.
 - Confirm each item the plan deferred to implementation got an answer.
 - With a plan, close its Execution Record with a `Complete` entry: the final test and lint results, and whether the goal is reached.
-- Report to the user whether the goal is reached, any untested seams with their recommended tests, the review findings still open after the second round, the other recorded calls with the costliest-if-wrong first, and anything left for them to do. End the report with "Run `validate` next" — it checks the change against its goal independently and runs it for real.
+- Report to the user whether the goal is reached, any untested seams with their recommended tests, the review findings left unfixed, the other recorded calls with the costliest-if-wrong first, and anything left for them to do. End the report with "Run `validate` next" — it checks the change against its goal independently and runs it for real.

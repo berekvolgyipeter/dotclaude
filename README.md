@@ -38,8 +38,8 @@ flowchart LR
     Ready -->|short instruction| Impl
     Ready -->|one behavior, test-first| TDD[tdd]
     Impl -->|seams to test| TDD
-    Impl -->|changes| CR[review-changes]
-    CR -->|findings| Impl
+    Impl -->|stage, then review once| CR[review-changes]
+    CR -->|findings, decided alone| Impl
     Impl -->|deviations, skipped findings| Rec([Execution Record or final report])
 ```
 
@@ -47,13 +47,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Caller([implement, validate or developer]) -->|uncommitted · pr · since ref| RC[review-changes]
-    RC -->|size, risk and project stakes| Depth{lite · standard · full}
-    Depth -->|always| Core[review-correctness · review-standards]
+    Caller([implement, validate or developer]) -->|uncommitted · unstaged · pr| RC[review-changes]
+    RC -->|added lines and risk| Depth{lite · standard · full}
+    Depth -->|lite| Alone[coordinator alone, as correctness and standards]
+    Depth -->|standard · full| Core[review-correctness · review-standards]
     Depth -->|when the change touches them| Cond[review-security · review-tests]
     Core -->|findings| Verify[dedupe and verify]
     Cond -->|findings| Verify
-    Verify -->|confirmed findings| Caller
+    Verify -->|findings to judge| Caller
+    Alone -->|findings to judge| Caller
 ```
 
 ### Validation
@@ -61,10 +63,14 @@ flowchart LR
 ```mermaid
 flowchart LR
     Done([Change built]) -->|by implement or by hand| Val[validate]
-    Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real · code review if none ran]
+    Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
     Checks -->|sorted findings| Dev{developer: fix now · later · as-is}
-    Dev -->|fix now| Fix[fix round · then rechecks and review-changes]
-    Fix -->|still open| Dev
+    Checks -->|nothing actionable| UR[review-changes on unstaged work]
+    Dev -->|fix now| Fix[fix round · then rechecks]
+    Dev -->|nothing to fix now| UR
+    Fix -->|first round| UR
+    Fix -->|retry: still open| Dev
+    UR -->|sorted findings| Dev
     Dev -->|done| Rep([validation.md in the change folder])
     Rep -.->|after the commit| Retro[retro @change folder]
 ```
@@ -162,7 +168,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
-| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, a branch, or everything since a ref, sized to the change's risk; the session then judges and fixes the findings |
+| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each with its cause checked — no fixes |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
@@ -190,7 +196,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | Agent | Description |
 |-------|-------------|
 | [review-correctness](agents/review/review-correctness.md) | Logic, edge cases, silent failures and broken interfaces in a change set, dispatched by review-changes |
-| [review-standards](agents/review/review-standards.md) | The user's coding rules, simplicity and code smells in a change set, dispatched by review-changes |
+| [review-standards](agents/review/review-standards.md) | The user's coding rules, the repo's own instructions, fit with what exists, simplicity and code smells in a change set, dispatched by review-changes |
 | [review-security](agents/review/review-security.md) | Security issues in a change set that touches a security surface, dispatched by review-changes |
 | [review-tests](agents/review/review-tests.md) | Missing and weak tests in a change set, dispatched by review-changes |
 
