@@ -29,7 +29,10 @@ rejected and not gone through.
 **Their words:** <the developer's short phrases, quoted> — feedback only; friction has **Cost:** <what it cost, added
 up across sessions> instead
 **What happened:** <paraphrased>
-**Cause:** <where it lives, as today's text shows it>
+**The record shows:** <what the agent answered or did that disproves the problem>
+**Cause:** <the owner — the skill, agent, rule, setting or Claude Code itself — then why it fails at its job, as today's
+text and the saved instructions show it; when the owner is Claude Code, that the harness cannot change it, only work
+with it; end with "Not proven: <what is missing>" when the evidence does not fully prove it>
 **Tried before:** <what an earlier fix tried, when, and that it did not work; or a commit that deliberately removed
 text a fix would put back>
 **Sessions:** <session ids and times>
@@ -41,7 +44,7 @@ text a fix would put back>
 
 ## Not gone through
 
-- <the problem, in a few words> — <high | medium | low>
+1. <the problem, in a few words> — <high | medium | low>
 
 ## Dropped
 
@@ -51,9 +54,10 @@ Next step: a design session on this whole report.
 
 </report-template>
 
-Write **Window** only for a full scope. Write **Tried before** only when the history shows one, and **Developer's
-correction** only when they made one. Leave out Rejected, Not gone through or Dropped when it has nothing. "Below the
-bar" applies to friction only. When the retro kept no problems at all — none agreed, rejected or not gone through —
-write "No problems found." under Problems and leave out the last line; otherwise leave Problems empty until one is
-agreed. A full retro whose window holds no sessions writes the header lines, with `Read: 0 sessions` and no Signals, and
-"No sessions in the window." in place of the sections.
+Write **Window** only for a full scope. Write **The record shows** only for a problem the session record disproves,
+**Tried before** only when the history shows one, and **Developer's correction** only when they made one. Leave out
+Rejected, Not gone through or Dropped when it has nothing. "Below the bar" applies to friction only. When the retro
+kept no problems at all — none agreed, rejected or not gone through — write "No problems found." under Problems and
+leave out the last line; otherwise leave Problems empty until one is agreed. A full retro whose window holds no
+sessions writes the header lines, with `Read: 0 sessions` and no Signals, and "No sessions in the window." in place of
+the sections.

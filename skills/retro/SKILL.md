@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Look back over past sessions and report the problems the developer agrees on — their feedback and questions first, in their own words, then friction — each with its cause checked against today's text and earlier fixes. Proposes no fixes; a design session on the whole report designs them. Run with /retro for the task at hand, `session`, a change folder, or `full` (optionally `since <time>`).
+description: Look back over past sessions and report the problems the developer agrees on — their feedback and questions first, in their own words, then friction — each checked against the session record, with its root cause and owner traced through earlier fixes, today's text and the agent's saved instructions. Proposes no fixes; a design session on the whole report designs them. Run with /retro for the task at hand, `session`, a change folder, or `full` (optionally `since <time>`).
 disable-model-invocation: true
 argument-hint: "[session | full [since <ISO time>] | @change-folder]"
 allowed-tools: Bash(python3 ~/.claude/scripts/sessions.py *)
@@ -11,9 +11,10 @@ model: opus
 
 Read past sessions and find where the harness or the project made the developer's work harder: above all what the
 developer said — their corrections, pushback, rejection reasons and questions — and then friction. Check each
-problem's cause against today's text and what was tried before, go through the worst with the developer, and write
-the problems they agree on in a report. A retro finds problems only and never proposes a fix: fixes chosen one problem
-at a time become bandages, so a design session on the whole report designs them against the harness as a whole.
+problem against the session record, dig to its root cause and owner, go through every high problem with the developer,
+and write the problems they agree on in a report. A retro finds problems only and never proposes a fix: fixes chosen
+one problem at a time become bandages, so a design session on the whole report designs them against the harness as a
+whole.
 
 <request>
 $ARGUMENTS
@@ -86,12 +87,24 @@ the sessions shares your blind spots.
    lost work, an exposed secret). A skill step skipped with no harm done costs nothing, but passes on its own as a
    **removal candidate** when it shows in more than one session. "No problems found" is a complete retro; never lower
    the bar to have something to show.
-3. **Cause.** For every problem kept, read today's text of the files behind its cause — the skill, rule, setting or
-   doc — and say what in it causes the problem. Drop a problem whose cause is gone today.
+3. **Record.** The views cut long replies and leave out most tool calls and the human view leaves out subagents, so
+   check each kept problem's claims against the full record of a session behind it. Write that session's full view
+   once:
+
+   ```sh
+   python3 ~/.claude/scripts/sessions.py outline --out "$TMPDIR/retro-<YYYY-MM-DD>-<scope>/full" <transcript path>
+   ```
+
+   Read the turns before and after each line the problem rests on, tool calls included: what the agent answered — a
+   reply that settles the developer's worry can come before their feedback as well as after it — and what it actually
+   did, such as whether it asked for approval or pasted a command for the developer to run. A problem the record
+   disproves stays, marked with what the record showed: the misunderstanding may itself be the problem — an
+   explanation that did not land.
 4. **History.** Read the earlier reports in the retros folder and match their problems to yours by meaning, as
    Combine does. Drop a match an earlier report rejected, unless one of its sessions ran after that report's
-   `Sessions up to` time. Then read the commit history of each cause's files, in the repo that holds the file and on
-   its real path (`readlink -f <file>`, since `~/.claude` entries are links into the harness repo):
+   `Sessions up to` time. Then read the commit history of the files the problem and any earlier report's cause for it
+   name, in the repo that holds the file and on its real path (`readlink -f <file>`, since `~/.claude` entries are
+   links into the harness repo):
 
    ```sh
    git -C <folder of the real path> log --date=short --format='%h %ad %s' -- <real path>
@@ -99,8 +112,29 @@ the sessions shares your blind spots.
 
    Read a commit with `git -C <folder> show <hash> -- <real path>` when its message touches the problem. Note what an
    earlier fix tried, when, and that the problem came back; and flag a commit that deliberately removed text a fix
-   would put back.
-5. **Criticality and rank.** Feedback is high when strong (capitals, repeated "!", calling the work bad) or repeated
+   would put back. A problem that came back after an earlier fix means the cause found then was not the root: dig
+   deeper than it in Cause, and say so.
+5. **Cause.** For every problem kept, ask why until the answer names the **owner** — the part whose job the problem
+   is: a skill, an agent, a rule, a setting, or Claude Code itself — and why it fails at that job. "No file says X" is
+   not an answer: ask why the part that should have handled X did not. Read today's text of the owner's files. Then,
+   for every problem — not only when those files seem not to explain it — search the instructions Claude Code put in
+   front of the agent in a session behind it for anything steering it toward the behavior:
+
+   ```sh
+   python3 ~/.claude/scripts/sessions.py instructions --out "$TMPDIR/retro-<YYYY-MM-DD>-<scope>/instructions/<session id>[-<subagent id>]" [--agent <subagent id>] <transcript path>
+   ```
+
+   It writes one file per source — the built-in instructions, the tools, and each kind of note Claude Code added — with
+   each distinct text headed by when it was first seen; search them rather than reading them whole. For a problem in a
+   subagent, such as a reviewer, pass `--agent` with the id from the full view's `## Subagent <id>` heading, and add
+   it to the folder name. Mark a cause the evidence does not fully prove as not proven, with what is missing. Drop a
+   problem whose cause is gone today; a cause in Claude Code's instructions is gone only if this session's own saved
+   instructions no longer carry it — write those from the transcript `find --session ${CLAUDE_SESSION_ID}` prints.
+   Compare like with like: for a subagent's cause, add `--agent` with the id of a subagent of the same type this
+   session started, from the `## Subagent <id>` heading of this session's own full view — write this session's own full
+   view once, with `outline` on the transcript `find --session` printed, as Record does; with none, the cause is not
+   proven gone and the problem stays.
+6. **Criticality and rank.** Feedback is high when strong (capitals, repeated "!", calling the work bad) or repeated
    across sessions, else medium. Friction is high when severe once, else medium. A removal candidate is low. Rank
    feedback before friction and removal candidates, then by criticality, then by the number of sessions.
 
@@ -110,12 +144,14 @@ the sessions shares your blind spots.
    total and average rows on its Signals line and every problem under Not gone through. Stopping at any point then
    keeps what was agreed. If the retros folder cannot be written, keep the report in chat and say the folder's access
    settings are missing.
-2. Go through the five worst problems one at a time, one per message: the developer's words (or the cost, for
-   friction), what happened and the cause, in a few lines, then ask whether that is the problem. Quote only what
+2. Go through every high problem one at a time, and only those, one per message: the developer's words (or the cost,
+   for friction), what happened, what the record showed when it disproves the problem, and the cause, in a few lines,
+   then ask whether that is the problem. Quote only what
    `references/report.md` lets the report quote, and paraphrase the rest. A plain "yes" confirms it; they may also
    correct it, or reject it with a reason. After each answer, move the problem in the report — to Problems with any
    correction, or to Rejected with their reason.
-3. Then show the rest as a brief list, one line each with its criticality, and offer to go through them the same way.
+3. Then show the rest as a numbered list, one line each with its criticality, and offer to go through any of them
+   the same way, picked by number.
 
 ## 6. Report
 

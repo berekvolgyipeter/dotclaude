@@ -1,5 +1,5 @@
-"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, and the
-files they edited.
+"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, the files
+they edited, and the instructions Claude Code put in front of the agent.
 
 Runs on Python 3.9+ with the standard library only.
 """
@@ -21,6 +21,20 @@ USER_ENTRY = "user"
 ASSISTANT_ENTRY = "assistant"
 ATTACHMENT_ENTRY = "attachment"
 QUEUED_COMMAND_ATTACHMENT = "queued_command"
+PROMPT_SNAPSHOT_ATTACHMENT = "prompt_snapshot"
+REQUEST_SHAPE_ENTRY = "api-request-shape"
+DYNAMIC_BOUNDARY_MARKER = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
+SYSTEM_PROMPT_SOURCE = "system-prompt"
+TOOLS_SOURCE = "tools"
+CONVERSATION_ATTACHMENTS = (
+    QUEUED_COMMAND_ATTACHMENT,
+    "file",
+    "edited_text_file",
+    "compact_file_reference",
+    "already_read_file",
+    "directory",
+)
+PERSONAL_ATTACHMENTS = ("session_context", "credential_org")
 INTERRUPTION_PREFIX = "[Request interrupted by user"
 HUMAN_ORIGIN = "human"
 TEXT_BLOCK = "text"
@@ -104,6 +118,12 @@ class OutlineLine:
     kind: LineKind
     text: str
     tool_name: str = ""
+
+
+@dataclass(frozen=True)
+class InstructionVersion:
+    text: str
+    first_seen: str
 
 
 @dataclass
@@ -281,3 +301,41 @@ def edited_paths(entries: list[dict]) -> list[str]:
                 tool_input = block.get("input") or {}
                 paths.append(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
     return paths
+
+
+def read_instructions(entries: list[dict]) -> dict[str, list[InstructionVersion]]:
+    """Per source, the distinct texts put in front of the agent besides the conversation, in first-seen order."""
+    instructions: dict[str, list[InstructionVersion]] = {}
+    for entry in entries:
+        for source, text in instruction_texts(entry):
+            if not text.strip():
+                continue
+            versions = instructions.setdefault(source, [])
+            if all(version.text != text for version in versions):
+                versions.append(InstructionVersion(text=text, first_seen=str(entry.get("timestamp", ""))))
+    return instructions
+
+
+def instruction_texts(entry: dict) -> list[tuple[str, str]]:
+    """The (source, text) pairs one entry put in front of the agent."""
+    if entry.get("type") == REQUEST_SHAPE_ENTRY:
+        return [(TOOLS_SOURCE, describe_tool(tool)) for tool in (entry.get("shape") or {}).get("tools") or []]
+    if entry.get("type") != ATTACHMENT_ENTRY:
+        return []
+    attachment = entry.get("attachment") or {}
+    if attachment.get("type") == PROMPT_SNAPSHOT_ATTACHMENT:
+        parts = attachment.get("systemPrompt") or []
+        return [(SYSTEM_PROMPT_SOURCE, "\n".join(part for part in parts if part != DYNAMIC_BOUNDARY_MARKER))]
+    if attachment.get("type") in CONVERSATION_ATTACHMENTS + PERSONAL_ATTACHMENTS:
+        return []
+    text = "\n".join(extract_text(block.get("content") or "") for block in entry.get("rendered") or [])
+    return [(str(attachment.get("type", "")).replace("_", "-"), text)]
+
+
+def describe_tool(tool: dict) -> str:
+    """The tool's name, description and input schema; a tool without a schema shows its other fields instead."""
+    details = tool.get("input_schema") or {
+        key: value for key, value in tool.items() if key not in ("name", "description")
+    }
+    body = json.dumps(details, indent=2)
+    return f"## {tool.get('name', '')}\n\n{tool.get('description', '')}\n\n```json\n{body}\n```"

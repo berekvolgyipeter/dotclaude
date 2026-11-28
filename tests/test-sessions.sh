@@ -75,6 +75,27 @@ denied_result() {
     --arg id "$1" --arg kind "$2" --arg text "$3" --argjson decision "$decision"
 }
 
+# attachment <type> [<rendered text>] — with a text, Claude Code put it in front of the agent
+attachment() {
+  local rendered='null'
+  [ $# -ge 2 ] && rendered="$(jq -cn --arg t "$2" '[{content: $t}]')"
+  put '{type: "attachment", attachment: {type: $type}, rendered: $rendered}' \
+    --arg type "$1" --argjson rendered "$rendered"
+}
+
+# snapshot <system prompt part>... — the built-in instructions as Claude Code saved them, in parts
+snapshot() {
+  put '{type: "attachment", attachment: {type: "prompt_snapshot", systemPrompt: $parts}}' \
+    --argjson parts "$(jq -cn '$ARGS.positional' --args "$@")"
+}
+
+# request_shape <tool name> <tool description> — a request listing one tool
+request_shape() {
+  put '{type: "api-request-shape", shape: {system: [], tools: [{name: $name, description: $description,
+    input_schema: {type: "object", properties: {file_path: {type: "string", description: "the file to read"}}}}]}}' \
+    --arg name "$1" --arg description "$2"
+}
+
 REJECTION_TEXT="The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file \
 edit, the new_string was NOT written to the file)."
 REASON_MARKER="The user provided the following reason for the rejection:"
@@ -112,6 +133,26 @@ expect_outline() {
     esac
   done
   [ "$is_ok" = 0 ] && [ -f "$file" ] && sed 's/^/       | /' "$file"
+  report "$name" "$is_ok"
+}
+
+# expect_instructions <name> [<file> | +text | -text]... — each named file in $WORK/out was written and printed with its
+# size; each +text is in the file named last before it, each -text in no file written
+expect_instructions() {
+  local name="$1" item file="" is_ok=1
+  shift
+  [ "$STATUS" = 0 ] || is_ok=0
+  for item in "$@"; do
+    case "$item" in
+      +*) grep -qF -- "${item#+}" "$file" 2>/dev/null || is_ok=0 ;;
+      -*) ! cat "$WORK/out/"*.md 2>/dev/null | grep -qF -- "${item#-}" || is_ok=0 ;;
+      *)
+        file="$WORK/out/$item"
+        grep -qxF -- "$file"$'\t'"$([ -f "$file" ] && wc -c <"$file" | tr -d ' ')" <<<"$OUT" || is_ok=0
+        ;;
+    esac
+  done
+  [ "$is_ok" = 0 ] && for file in "$WORK/out/"*.md; do [ -f "$file" ] && sed "s#^#       | ${file##*/}: #" "$file"; done
   report "$name" "$is_ok"
 }
 
@@ -503,6 +544,97 @@ cd "$WORK" || exit 1
 run find --folder "$WORK"
 cd - >/dev/null || exit 1
 expect_ids "an edit without a path is under no folder, even the one the search runs from"
+
+new_case
+session p1 s1
+human "start"
+snapshot "You are Claude Code." "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__" "Today is Friday."
+attachment auto_mode "read files with cat, head, or sed -n"
+attachment sandbox_instructions "Commands run in a sandbox."
+request_shape Read "Reads a file from the local filesystem."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "instructions writes the built-in instructions, the tools and each attachment to its own file" \
+  system-prompt.md "+You are Claude Code." "+Today is Friday." \
+  tools.md "+Read" "+Reads a file from the local filesystem." "+the file to read" \
+  auto-mode.md "+read files with cat, head, or sed -n" \
+  sandbox-instructions.md "+Commands run in a sandbox." \
+  "-__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
+
+new_case
+session p1 s1
+attachment auto_mode "Auto mode is on."
+put '{type: "attachment", attachment: {type: "queued_command", prompt: "a queued human message",
+  origin: {kind: "human"}}, rendered: [{content: "a queued human message"}]}'
+attachment file "the contents of a re-read file"
+attachment session_context "The user's email address is someone@example.com."
+attachment credential_org "account 1234-5678"
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "instructions leaves out queued messages, re-shown files, the email and the account id" \
+  auto-mode.md "+Auto mode is on." \
+  "-a queued human message" "-the contents of a re-read file" "-someone@example.com" "-1234-5678"
+
+new_case
+session p1 s1
+TS=2026-11-10T10:00:00.000Z
+attachment output_style "the lean output style is active"
+attachment sandbox_instructions "Sandbox rules, first version."
+TS=2026-11-10T10:05:00.000Z
+attachment output_style "the lean output style is active"
+attachment output_style "the lean output style is active"
+TS=2026-11-10T11:30:00.000Z
+attachment sandbox_instructions "Sandbox rules, second version."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+repeat_count="$(grep -cF "the lean output style is active" "$WORK/out/output-style.md" 2>/dev/null)"
+[ "$repeat_count" = 1 ] || STATUS="repeated $repeat_count times"
+expect_instructions "a repeated text appears once and a changed one as a further version with its first-seen time" \
+  output-style.md "+First seen 2026-11-10T10:00:00.000Z" "-2026-11-10T10:05:00.000Z" \
+  sandbox-instructions.md "+First seen 2026-11-10T10:00:00.000Z" "+Sandbox rules, first version." \
+  "+First seen 2026-11-10T11:30:00.000Z" "+Sandbox rules, second version."
+
+new_case
+session p1 s1
+attachment auto_mode "Auto mode is on."
+attachment hook_success
+attachment hook_system_message ""
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+written_files="$(cut -f1 <<<"$OUT" | xargs -n1 basename 2>/dev/null | tr '\n' ' ')"
+[ "$written_files" = "auto-mode.md " ] || STATUS="wrote $written_files"
+expect_instructions "an attachment with no rendered text is left out" auto-mode.md "+Auto mode is on."
+
+new_case
+session p1 s1
+snapshot "the main session's instructions"
+subagent p1 s1 ag1 "Review the change"
+snapshot "the reviewer's instructions"
+run instructions --out "$WORK/out" --agent ag1 "$PROJECTS/p1/s1.jsonl"
+expect_instructions "with --agent, the subagent's instructions are written and the main session's are not" \
+  system-prompt.md "+the reviewer's instructions" "-the main session's instructions"
+
+new_case
+session p1 s1
+snapshot "the main session's instructions"
+subagent p1 s1 ag1 "Review the change"
+snapshot "the reviewer's instructions"
+run instructions --out "$WORK/out" --agent nope "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"nope"* ]] && [ ! -e "$WORK/out" ] && is_ok=1
+report "an unknown subagent id exits non-zero with a reason" "$is_ok"
+
+new_case
+session p1 s1
+human "a session from before Claude Code saved instructions"
+reply "Done."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"instructions"* ]] && [ ! -e "$WORK/out" ] && is_ok=1
+report "a log with no saved instructions exits non-zero with a reason and writes no files" "$is_ok"
+
+new_case
+session p1 s1
+put '{type: "api-request-shape", shape: {system: [], tools: [{name: "advisor", type: "advisor_20260301"}]}}'
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "a tool without an input schema shows its other fields" \
+  tools.md "+## advisor" '+"type": "advisor_20260301"' '-"name": "advisor"'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

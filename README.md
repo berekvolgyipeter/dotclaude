@@ -82,8 +82,9 @@ flowchart LR
     Due([SessionStart reminder]) -->|full| Retro[retro]
     Task([developer]) -->|task at hand · session · change folder| Retro
     Retro -->|human and harness views · signal counts| Helpers[human helper · harness helper]
-    Helpers -->|findings| Check[causes checked against today's text and history]
-    Check -->|worst problems, one at a time| Agree{developer: confirm · correct · reject}
+    Helpers -->|findings| Record[claims checked against the session record]
+    Record --> Check[history, then root cause and owner · saved instructions searched]
+    Check -->|every high problem, one at a time| Agree{developer: confirm · correct · reject}
     Agree -->|agreed and rejected problems| Report([report in ~/.claude/retros])
     Report -.->|whenever the developer wants| Design[design-change on the whole report]
     Learn([/learn]) -->|background| Edits([uncommitted edits · unapplied learnings])
@@ -171,7 +172,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
-| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each with its cause checked — no fixes |
+| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each checked against the session record with its root cause found — no fixes |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested conventional commit message |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find module-deepening refactor opportunities, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
@@ -226,8 +227,8 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
 | [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none`, for the Stop hook and the engineering skills |
-| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines and friction counts of them, for `retro` and `learn` |
-| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines and permission outcomes, for `sessions.py` |
+| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines, friction counts and the instructions their agents were given, for `retro` and `learn` |
+| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines, permission outcomes and the instructions put in front of the agent, for `sessions.py` |
 
 ### [settings.json](settings.json)
 
