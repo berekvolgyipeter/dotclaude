@@ -133,7 +133,7 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | Do only what is requested, no-guessing policy, consistency, fail-safe shell commands, check-before-implementing, docs sync, rules awareness |
+| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, rules awareness |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
@@ -243,7 +243,7 @@ Shared permissions, preferences, and security posture. Built for auto mode: the 
 - **No phoning home** — telemetry and error reporting are off.
 - **Docker is the exception** — it runs outside the sandbox and only auto mode judges it, so a container can reach secrets and the machine that the lines above keep from Claude.
 
-Only a listed set of tools that can't work inside the sandbox run outside it — Claude can't take any other command out of the sandbox on its own — and Claude's package caches are kept separate from yours. This repo's linked config is readable without a prompt and from the sandbox in any project, and skill reference repos are writable from it too, so their maintenance scripts run anywhere.
+Only a listed set of tools that can't work inside the sandbox, plus single commands you approve per project, run outside it — Claude can't take a command out of the sandbox without your approval — and Claude's package caches are kept separate from yours. This repo's linked config is readable without a prompt and from the sandbox in any project, and skill reference repos are writable from it too, so their maintenance scripts run anywhere.
 
 ## Setup
 
