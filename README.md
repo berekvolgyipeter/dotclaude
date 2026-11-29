@@ -52,10 +52,10 @@ flowchart LR
     Depth -->|lite| Alone[coordinator alone, as correctness and standards]
     Depth -->|standard · full| Core[review-correctness · review-standards]
     Depth -->|when the change touches them| Cond[review-security · review-tests]
-    Core -->|findings| Verify[dedupe and verify]
+    Core -->|findings| Verify[dedupe, verify, check against glossary and ADRs]
     Cond -->|findings| Verify
     Verify -->|findings to judge| Caller
-    Alone -->|findings to judge| Caller
+    Alone -->|findings, already checked| Verify
 ```
 
 ### Validation
@@ -339,7 +339,7 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 
 - [coleam00/context-engineering-intro](https://github.com/coleam00/context-engineering-intro) — inspiration for some commands and rules
 - [trailofbits/claude-code-config](https://github.com/trailofbits/claude-code-config) — security and privacy focused settings
-- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons
+- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons
 - [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning and implementation practices; independent review that sees only the change and its contract
 - [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns; interface-as-contract documentation
 - [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; fix now, later or as-is triage; feedback signals in the developer's words

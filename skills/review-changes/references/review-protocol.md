@@ -136,7 +136,18 @@ Collect all findings — the subagents' reports or your own, and the Step 4 docu
    and confirm the problem is really there. Drop any finding you cannot confirm: a false finding costs the reader more
    than a missed one, since they must disprove it before moving on. At lite you found them by reading the code, so
    skip this.
-3. **Order by severity** — CRITICAL first, then HIGH, MEDIUM, LOW.
+3. **Check against the domain docs** — only now, after the review, read the glossary and the ADRs that touch the
+   changed files' area, found where section 1 of `~/.claude/shared/domain-docs.md` says they live. In a repo with
+   several contexts, don't ask which one applies: read the docs of every context the changed files fall in, as
+   `GLOSSARY-MAP.md` maps them, plus the root `docs/adr/`. A repo without them skips this step. Never pass them to a
+   reviewer: each must stay free to judge the code on its merits, and the decisions are applied here instead.
+   - **A finding that only prefers an alternative an ADR rejected** — drop it.
+   - **A finding that shows a real defect in a choice an ADR records**, or that the choice cannot do its job — keep
+     it at its severity and add the ADR's file name to its **Why**. Keeping it does not reverse the decision; the
+     reader decides.
+   - **The change goes against an ADR, or uses a term the glossary says to avoid** — add a MEDIUM judgement call at
+     that line, naming the ADR's file name or the preferred term.
+4. **Order by severity** — CRITICAL first, then HIGH, MEDIUM, LOW.
 
 ## Output Format
 

@@ -32,6 +32,9 @@ For each file:
    `find` and `Read`. Never speculate about code you have not read.
 4. **Judge it** against every dimension of your focus.
 
+Don't read the repo's glossary or ADRs, even where its instructions point to them: the decisions they record are
+applied to your findings afterwards, so you judge the code on its merits.
+
 Review by reading only: running code to probe an edge case could change the tree other reviewers are reading. When
 behavior is unclear, check whether a test covers it; if none does, that is a finding.
 
