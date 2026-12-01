@@ -113,7 +113,7 @@ flowchart LR
 
 The engineering skills rest on these tenets:
 
-- **Deep modules** — small interfaces that hide a lot of functionality.
+- **Deep modules** — small interfaces that hide a lot of functionality, judged by one clean-architecture guide whose findings cite what they rest on.
 - **Behavior-first testing** — tests through public interfaces, built one vertical slice at a time.
 - **Domain-grounded** — the project's glossary and recorded decisions.
 - **Evidence over speculation** — explore the code and research before designing.
@@ -149,7 +149,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/change-set.md](shared/change-set.md) | Finds the one change set to work on and gathers its overview |
 | [shared/planning-context.md](shared/planning-context.md) | Glossary, ADR and rule loading plus the change folder layout, shared by the planning artifacts |
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
-| [shared/codebase-design.md](shared/codebase-design.md) | The deep-module vocabulary and principles for designing and discussing a module's shape |
+| [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
@@ -167,7 +167,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [learn](skills/learn/SKILL.md) | Background capture of lessons from the current session and its permission prompts, left as uncommitted edits |
 | [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop |
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
-| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, written up as plain-language design docs before planning |
+| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, chosen from compared approaches and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
@@ -175,7 +175,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each checked against the session record with its root cause found — no fixes |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested conventional commit message |
-| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find module-deepening refactor opportunities, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
+| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
 | [py-debug](skills/py-debug/SKILL.md) | Python debugging |
 | [ts-debug](skills/ts-debug/SKILL.md) | TypeScript/Node debugging |
 | [plugin-browser](skills/plugin-browser/SKILL.md) | Browse, discover, and explore skills, agents, plugins and agent harness frameworks from curated community and official repos |
@@ -198,7 +198,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | Agent | Description |
 |-------|-------------|
 | [review-correctness](agents/review/review-correctness.md) | Logic, edge cases, silent failures and broken interfaces in a change set, dispatched by review-changes |
-| [review-standards](agents/review/review-standards.md) | The user's coding rules, the repo's own instructions, fit with what exists, simplicity and code smells in a change set, dispatched by review-changes |
+| [review-standards](agents/review/review-standards.md) | The user's coding rules, the repo's own instructions, fit with what exists, simplicity, design smells and code smells in a change set, dispatched by review-changes |
 | [review-security](agents/review/review-security.md) | Security issues in a change set that touches a security surface, dispatched by review-changes |
 | [review-tests](agents/review/review-tests.md) | Missing and weak tests in a change set, dispatched by review-changes |
 
@@ -327,7 +327,7 @@ uv sync
 ```
 
 `make lint` fails on any line longer than 120 characters in tracked or untracked (non-ignored) `.sh` and `.py` files.
-It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, and each linked entry is listed in this README and installed.
+It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, and each design smell is defined in one file.
 
 ### Conventions
 
@@ -339,15 +339,15 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 
 - [coleam00/context-engineering-intro](https://github.com/coleam00/context-engineering-intro) — inspiration for some commands and rules
 - [trailofbits/claude-code-config](https://github.com/trailofbits/claude-code-config) — security and privacy focused settings
-- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons
+- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons; approaches laid out before one is chosen, a non-obvious one among them, and smells decided by their condition
 - [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning and implementation practices; independent review that sees only the change and its contract
 - [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns; interface-as-contract documentation
-- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; fix now, later or as-is triage; feedback signals in the developer's words
-- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo
+- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; approaches compared before choosing; fix now, later or as-is triage; feedback signals in the developer's words
+- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings that cite a rule or are left out as taste, hand-synced pairs as leakage, structural rules turned into checks
 - [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; a verdict per learning before anything is written
-- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; steps that changed nothing, as removal candidates
+- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; steps that changed nothing, as removal candidates; structural checks shown to fail
 - [ghostsecurity/skills](https://github.com/ghostsecurity/skills) — codebase exploration heuristics
 - [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis patterns; walking the diff in reading order
-- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments
-- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over
+- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments; approaches compared before choosing
+- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over; structural checks shown to fail
 - [openai/plugins](https://github.com/openai/plugins) — story-anchored run-for-real verification and patch-risk analysis

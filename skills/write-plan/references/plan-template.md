@@ -45,6 +45,7 @@ The heart of the plan: the modules to build or modify, each described by its **i
 For each module:
 
 - **Module** — its name, in domain-glossary vocabulary.
+- **Responsibility** — what it owns, in one line: the decisions it makes and the knowledge they need.
 - **Interface** — what callers depend on. Describe the contract, not the code.
 - **Depth** — one line on the deletion test: if this module vanished, what complexity reappears across its callers? A deep module concentrates a lot behind a small interface. If a module is deliberately shallow, say why it still earns its seam.
 - **Location** — the repo-relative folder it lives in, chosen so the module's pieces stay together.
@@ -60,6 +61,8 @@ The load-bearing choices that constrain implementation, each as `<decision>: <ra
 ## Testing Strategy
 
 Which seams get tested (each with what it catches and misses) and the behaviors to verify *through the interface there* — a good test reads like a specification and survives an internal refactor. Name the behaviors that matter (critical paths, complex logic), not every edge case. Cite prior art: similar tests already in the codebase to mirror.
+
+When a design decision is a structural rule (which module may depend on which, what is defined in one place), add an automated check for it, and say which real or deliberately introduced mistake proves it fails: a check never seen failing may check nothing.
 
 ## Deferred to Implementation
 

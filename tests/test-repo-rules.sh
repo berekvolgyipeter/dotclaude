@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
-# entry is named in README.md, and every linked entry is installed in ~/.claude/.
+# entry is named in README.md, every linked entry is installed in ~/.claude/, and each design smell is defined in one
+# file.
 
 set -uo pipefail
 
@@ -38,6 +39,21 @@ for dir in "${DIRS[@]}"; do
 done
 check "every linked entry is named in README.md" "$not_in_readme"
 check "every linked entry is installed in ~/.claude/ (run make install)" "$not_installed"
+
+# The guide defines a smell as a "- **Name** —" item; no other file may, bulleted or numbered. Naming one in prose is
+# fine.
+guide="shared/codebase-design.md"
+smells="$(sed -n '/^### Design smells$/,/^### /s/^- \*\*\([^*]*\)\*\* —.*/\1/p' "$REPO_DIR/$guide")"
+redefined=""
+[ -n "$smells" ] || redefined="no smells found under \"### Design smells\" in $guide"
+while IFS= read -r smell; do
+  [ -n "$smell" ] || continue
+  files="$(git -C "$REPO_DIR" grep --untracked -lE "^[[:space:]]*([-*]|[0-9]+\.) \*\*$smell\*\* —" -- \
+    . ":!$guide" ':!.claude/plans' ':!retros')"
+  [ $? -le 1 ] || files="git grep failed"
+  [ -z "$files" ] || redefined+="$smell: ${files//$'\n'/ }; "
+done <<<"$smells"
+check "each design smell is defined only in $guide" "$redefined"
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"
