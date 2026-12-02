@@ -58,6 +58,14 @@ Before planning or implementing anything, always audit what already exists:
 
 Before finishing any change to behavior, interfaces, configuration, or dependencies, grep the repo's docs (README, `docs/`, CLAUDE.md) for the names you changed and fix every stale mention. Do not wait to be asked. When the change touches many docs, delegate to the `documentation-manager` agent with the list of changed files.
 
+## Commit Messages
+
+These apply to every commit message you write or suggest, sized to what a reader of the history needs.
+
+- **Subject** — one imperative line of at most 72 characters. For most commits it is the whole message.
+- **Body** — only when the subject cannot carry what a reader needs: a big change over several topics, a reason the diff does not show, or a breaking change. After a blank line, say what and why in at most three lines wrapped at 72, never a list of what the diff shows.
+- **Format** — Conventional Commits, with `!` for a breaking change, unless the repo's recent commits use another style; then follow theirs.
+
 ## Rules Awareness
 
 When the user asks about rules, coding standards, or conventions — list `~/.claude/rules/` for user-level rules, and check `.claude/rules/` and the project's instructions (`~/.claude/shared/project-instructions.md` says where they live) in the current project for project-level rules. Use each rule's filename, H1 and `paths:` frontmatter to identify which rules are relevant, then read and answer from those files. Do not guess at rule content from memory.

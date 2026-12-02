@@ -133,7 +133,7 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, rules awareness |
+| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, commit messages, rules awareness |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
@@ -174,7 +174,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each checked against the session record with its root cause found — no fixes |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
-| [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested conventional commit message |
+| [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
 | [py-debug](skills/py-debug/SKILL.md) | Python debugging |
 | [ts-debug](skills/ts-debug/SKILL.md) | TypeScript/Node debugging |
@@ -327,7 +327,7 @@ uv sync
 ```
 
 `make lint` fails on any line longer than 120 characters in tracked or untracked (non-ignored) `.sh` and `.py` files.
-It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, and each design smell is defined in one file.
+It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, each design smell is defined in one file, and commit message rules are defined in one file.
 
 ### Conventions
 

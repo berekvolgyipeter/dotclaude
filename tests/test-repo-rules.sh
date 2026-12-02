@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
-# entry is named in README.md, every linked entry is installed in ~/.claude/, and each design smell is defined in one
-# file.
+# entry is named in README.md, every linked entry is installed in ~/.claude/, each design smell is defined in one file,
+# and the commit message rules are defined in one file.
 
 set -uo pipefail
 
@@ -54,6 +54,18 @@ while IFS= read -r smell; do
   [ -z "$files" ] || redefined+="$smell: ${files//$'\n'/ }; "
 done <<<"$smells"
 check "each design smell is defined only in $guide" "$redefined"
+
+# A file that names the message format or the subject limit holds message rules. The brackets keep this file from
+# matching itself.
+message_home="rules/general.md"
+message_rules=""
+for phrase in 'conventional[ -]commit' '72[ -]char'; do
+  grep -qi "$phrase" "$REPO_DIR/$message_home" || message_rules+="$message_home no longer says \"$phrase\"; "
+  files="$(git -C "$REPO_DIR" grep --untracked -liE "$phrase" -- . ":!$message_home" ':!.claude/plans' ':!retros')"
+  [ $? -le 1 ] || files="git grep failed"
+  [ -z "$files" ] || message_rules+="$phrase: ${files//$'\n'/ }; "
+done
+check "commit message rules are defined only in $message_home" "$message_rules"
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"
