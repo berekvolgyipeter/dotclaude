@@ -40,9 +40,9 @@ Whatever the input, name its goal — what the user wants to be true once the wo
 
 ## Step 3 — Design
 
-ULTRATHINK about the design, in the vocabulary of `~/.claude/shared/codebase-design.md`. Sketch the modules to build or modify, looking actively for deep modules — a lot of behaviour behind a small interface that rarely changes. Apply the deletion test to each: if deleting it would make complexity reappear across its callers, it earns its keep; if complexity just vanishes, it was a pass-through. Name seams in the glossary's language and don't re-litigate ADRs. Decide where each module lives: keep what changes together in one folder (locality) — a layout that scatters a module makes every later change harder. Follow the repo's existing folder layout where it already does this; where it doesn't (a flat folder of many files, or one concept split across folders by type), give the new module its own folder rather than adding to the problem, and leave the existing files where they are.
+ULTRATHINK about the design, in the vocabulary and by the principles of the clean-architecture guide, `~/.claude/shared/codebase-design.md`. Sketch the modules to build or modify, each with its responsibility, looking actively for deep modules — a lot of behaviour behind a small interface that rarely changes. Apply the deletion test to each: if deleting it would make complexity reappear across its callers, it earns its keep; if complexity just vanishes, it was a pass-through. Name seams in the glossary's language and don't re-litigate ADRs. Decide where each module lives: keep what changes together in one folder (locality) — a layout that scatters a module makes every later change harder. Follow the repo's existing folder layout where it already does this; where it doesn't (a flat folder of many files, or one concept split across folders by type), give the new module its own folder rather than adding to the problem, and leave the existing files where they are.
 
-Unless the plan builds on a design (which already had its architecture review), invoke the `improve-codebase-architecture` skill in scoped mode on the sketch, and fold its findings into the module split.
+When no design came first, or the plan adds or reshapes modules beyond the design (whose own modules already had their architecture review), invoke the `improve-codebase-architecture` skill in scoped mode on the sketch, and fold its findings into the module split.
 
 Then check in with the user once, in a single message: confirm a drafted goal, ask what research could not answer, confirm the module split matches their expectations, ask which seams (module interfaces) they want tests at, giving each proposed seam a one-line note on what it catches and what it misses, and for each one they pick confirm the main behaviors to test. These answers pin everything that follows.
 
@@ -59,13 +59,14 @@ Check the draft and fix every issue in place before saving:
 1. **Goal** — the plan reaches the goal from the design or the conversation, not only the literal request.
 2. **Coverage** — every requirement maps to a module or decision.
 3. **Layout** — each module's location keeps its pieces together, following the repo's existing layout where that layout does; new folders appear in Output Structure.
-4. **Consistency** — TL;DR, Goal, Requirements, Module Map, Phases and Testing Strategy agree; the modules can be built in order without backtracking; nothing strays into Out of Scope.
-5. **References exist** — every module, test, pattern and URL the plan names exists; verify with `grep`/`find`/Read.
-6. **Rules** — nothing contradicts a rule, glossary term or ADR loaded in Step 2.
-7. **No speculation** — no feature, abstraction, flag or fallback the requirements don't need, and no error path that hides a failure behind a default or empty result.
-8. **Honest unknowns** — nothing only running code can answer is presented as settled; it sits in Deferred to Implementation.
-9. **No repetition** — nothing restates the design docs.
+4. **Architecture** — the clean-architecture guide's questions, asked of each module in the Module Map, turn up nothing left to fix.
+5. **Consistency** — TL;DR, Goal, Requirements, Module Map and Testing Strategy agree; the modules can be built in order without backtracking; nothing strays into Out of Scope.
+6. **References exist** — every module, test, pattern and URL the plan names exists; verify with `grep`/`find`/Read.
+7. **Rules** — nothing contradicts a rule, glossary term or ADR loaded in Step 2.
+8. **No speculation** — no feature, abstraction, flag or fallback the requirements don't need, and no error path that hides a failure behind a default or empty result.
+9. **Honest unknowns** — nothing only running code can answer is presented as settled; it sits in Deferred to Implementation.
+10. **No repetition** — nothing restates the design docs.
 
 ## Step 6 — Save
 
-Save the plan with the Write tool as `plan.md`, or `plan-<repo>.md` when the change spans several repos: in the change folder of the design it builds on, or else in a new change folder named per the Change folder section of `~/.claude/shared/planning-context.md`. Report the saved path.
+Save the plan with the Write tool, under the plan's file name from the Change folder section of `~/.claude/shared/planning-context.md`, in the change folder of the design it builds on, or else in a new change folder named as that section says. Report the saved path.

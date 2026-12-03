@@ -39,10 +39,13 @@ Placeholders — replace each with its value or text:
 >
 > 1. each requirement that is missing or only partly met — quote it;
 > 2. each requirement that looks met but behaves wrongly — quote it and point at the code;
-> 3. behaviour the change adds that nothing asked for.
+> 3. behaviour or structure — a module, layer, flag, parameter or option — the change adds that nothing asked for;
+> 4. each design smell marked as needing the goal in `~/.claude/shared/codebase-design.md` that you can judge from the
+>    goal, plan and design and have not reported under 3, following that guide's Findings section. Report an
+>    unintended trade-off only when the design names the qualities that matter.
 >
-> Without a plan, judge against the goal alone. A missing requirement is a bug; added behaviour is a judgement call
-> unless it breaks something.
+> Without a plan, judge against the goal alone. A missing requirement is a bug; added behaviour or structure is a
+> judgement call unless it breaks something.
 >
 > <read-only rule>
 >

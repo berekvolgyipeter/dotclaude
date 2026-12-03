@@ -1,7 +1,7 @@
 # Validation Report Template
 
-The shape of `validation.md` (or `validation-<repo>.md`), read by the developer before the diff review. Keep the
-Evidence, Risk and Deferred headings and the Branch line exactly as shown.
+The shape of the validation report, read by the developer before the diff review. Keep the Evidence, Risk and
+Deferred headings and the Branch line exactly as shown.
 
 <report-template>
 

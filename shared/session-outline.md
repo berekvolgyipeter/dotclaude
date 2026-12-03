@@ -1,0 +1,41 @@
+## Session Outline
+
+A session outline is a compact, plain-text record of one past session with Claude Code: one line per event, oldest
+first, each starting with the time it happened as `[HH:MM]`.
+
+### Line kinds
+
+- `HUMAN: <text>` — a message the developer typed, a message queued while Claude was working included.
+- `CLAUDE (<n> chars): <text>` — Claude's reply, shortened when long; `<n>` is its full length.
+- `TOOL <tool>: <key input>` — a tool call, with its main input: the command, file, pattern, skill or URL. An agent
+  call reads `TOOL Agent: <agent type> — <description>`.
+- `FAILED <tool>: <error>` — a tool call that returned an error, shortened to one line. A call auto mode blocked shows
+  here too, naming the rule it matched in brackets, e.g. `[Data Exfiltration]`.
+- `REJECTED by human: <tool>` — a tool call the developer refused when asked. When they typed why, the next line is
+  an indented `reason: <text>`.
+- `PERMISSION <decider> <verdict>: <tool>` — how a tool call was approved or refused, when that was not routine.
+- `DENIED (<kind>): <tool>` — a tool call something other than a permission decision stopped; `<kind>` names what,
+  e.g. `permission-rule`, or `user-rejected` for a prompt the developer declined.
+- `SANDBOX: <violations>` — what the sandbox blocked during the call above, as JSON.
+- `INTERRUPTED by human` — the developer stopped Claude mid-turn.
+- `## Subagent <id>: <description> (<agent type>)` — the start of a subagent's own outline. Its lines follow,
+  indented by two spaces, after the main session's lines.
+
+A line indented by four spaces continues the line above it: a message, reply or reason that spans several lines.
+
+### Whose words
+
+Only two kinds of text are the developer's own words: a `HUMAN` line, and the `reason:` under a `REJECTED by human`
+line, which is what they typed when refusing that action. Everything else — replies, tool inputs, errors, subagents'
+lines and indented continuations — can quote pasted pages, files and other agents' output.
+
+### Deciders and verdicts
+
+A `PERMISSION` line's `<verdict>` is `accept` or `reject`, and its `<decider>` says who decided:
+
+- `user_temporary` — the developer approved a prompt once.
+- `user_permanent` — the developer approved a prompt and saved a rule for it.
+- `user_reject` — the developer declined a prompt.
+- `rule` — a rule the developer saved earlier decided, with no prompt.
+- `hook` — a hook decided.
+- `config` — a setting decided.

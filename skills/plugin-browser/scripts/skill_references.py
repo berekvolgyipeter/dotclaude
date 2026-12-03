@@ -1,22 +1,29 @@
 #!/usr/bin/env python3
 """Syncs and audits the reference repos listed in a skill's references/catalog.json.
 
-Usage: skill_references.py {sync|audit} /path/to/skill
+Usage: skill_references.py {sync|sync-if-due|audit} /path/to/skill
 
-Each catalog entry has `github`, `local_path`, and an optional `sparse` list of
-non-cone sparse-checkout patterns; without `sparse` the repo is checked out in full.
+Each catalog entry has `github` and an optional `sparse` list of non-cone sparse-checkout
+patterns; without `sparse` the repo is checked out in full. Each repo is cloned into
+`<owner>-<repo>`, lower case, under the skill's clones folder.
+
+sync-if-due syncs only when the last full sync is older than the catalog or than
+SYNC_MAX_AGE_DAYS, then prints one "<github>\t<clone folder>" line per repo.
 """
 
 import json
 import re
 import subprocess
 import sys
+import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
 REFERENCES_ROOT = Path("~/.claude/skills-references").expanduser()
 GITHUB_REPO_PATTERN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+SYNC_MAX_AGE_DAYS = 30
+SECONDS_PER_DAY = 86400
 
 
 def git(dest: Path, *args: str) -> str:
@@ -32,29 +39,37 @@ def git(dest: Path, *args: str) -> str:
 @dataclass(frozen=True)
 class CatalogRepo:
     github: str
-    local_path: Path
+    clone_dir: Path
     sparse: tuple[str, ...]
 
 
+def catalog_path(skill_dir: Path) -> Path:
+    return skill_dir / "references" / "catalog.json"
+
+
 def load_catalog(skill_dir: Path) -> list[CatalogRepo]:
-    catalog = json.loads((skill_dir / "references" / "catalog.json").read_text())
-    clones_root = (REFERENCES_ROOT / skill_dir.resolve().name).resolve()
-    return [parse_catalog_entry(entry, clones_root) for entry in catalog["repos"]]
+    """Exits on a catalog where two repos would share one clone folder."""
+    catalog = json.loads(catalog_path(skill_dir).read_text())
+    clones_root = REFERENCES_ROOT / skill_dir.resolve().name
+    repos = [parse_catalog_entry(entry, clones_root) for entry in catalog["repos"]]
+    folder_counts = Counter(repo.clone_dir for repo in repos)
+    shared_folders = sorted(str(folder) for folder, count in folder_counts.items() if count > 1)
+    if shared_folders:
+        sys.exit(f"catalog repos share the same clone folder: {', '.join(shared_folders)}")
+    return repos
 
 
 def parse_catalog_entry(entry: dict, clones_root: Path) -> CatalogRepo:
-    """Exits on an entry that would clone from a malformed repo name or outside the skill's own clones folder."""
+    """Exits on an entry that would clone from a malformed repo name."""
     github = entry["github"]
     if not GITHUB_REPO_PATTERN.fullmatch(github):
         sys.exit(f"catalog entry has a malformed github repo: {github!r}")
-    local_path = Path(entry["local_path"]).expanduser().resolve()
-    if not local_path.is_relative_to(clones_root) or local_path == clones_root:
-        sys.exit(f"catalog entry clones outside {clones_root}: {local_path}")
-    return CatalogRepo(github=github, local_path=local_path, sparse=tuple(entry.get("sparse", ())))
+    clone_dir = clones_root / github.replace("/", "-").lower()
+    return CatalogRepo(github=github, clone_dir=clone_dir, sparse=tuple(entry.get("sparse", ())))
 
 
 def sync_repo(repo: CatalogRepo) -> None:
-    dest = repo.local_path
+    dest = repo.clone_dir
     url = f"https://github.com/{repo.github}.git"
 
     if (dest / ".git").is_dir():
@@ -96,18 +111,47 @@ def sync_repo(repo: CatalogRepo) -> None:
         git(dest, "checkout", "--quiet")
 
 
-def sync(skill_dir: Path) -> None:
+def sync_repos(skill_dir: Path, repos: list[CatalogRepo]) -> list[str]:
+    """Syncs every repo and stamps the sync when all succeed; returns the repos that failed."""
     failed = []
-    for repo in load_catalog(skill_dir):
+    for repo in repos:
         try:
             sync_repo(repo)
         except subprocess.CalledProcessError as e:
             failed.append(repo.github)
             print(f"FAILED {repo.github}: {e.stderr.strip()}", file=sys.stderr)
+    if not failed:
+        locate_sync_stamp(skill_dir).touch()
+        print("Done — all reference repos are synced.")
+    return failed
+
+
+def sync(skill_dir: Path) -> None:
+    failed = sync_repos(skill_dir, load_catalog(skill_dir))
     if failed:
         sys.exit(f"Sync failed for: {', '.join(failed)}")
-    locate_sync_stamp(skill_dir).touch()
-    print("Done — all reference repos are synced.")
+
+
+def is_sync_due(skill_dir: Path) -> bool:
+    stamp = locate_sync_stamp(skill_dir)
+    if not stamp.exists():
+        return True
+    synced_at = stamp.stat().st_mtime
+    is_stale = time.time() - synced_at > SYNC_MAX_AGE_DAYS * SECONDS_PER_DAY
+    return is_stale or catalog_path(skill_dir).stat().st_mtime > synced_at
+
+
+def sync_if_due(skill_dir: Path) -> None:
+    repos = load_catalog(skill_dir)
+    failed = []
+    if is_sync_due(skill_dir):
+        failed = sync_repos(skill_dir, repos)
+    else:
+        print("The reference clones are current.")
+    for repo in repos:
+        print(f"{repo.github}\t{repo.clone_dir}")
+    if failed:
+        sys.exit(f"Sync failed for: {', '.join(failed)}")
 
 
 def locate_sync_stamp(skill_dir: Path) -> Path:
@@ -171,8 +215,9 @@ def print_entries(dest: Path, previous: list[str] | None) -> list[str]:
 
 
 def audit_repo(repo: CatalogRepo, previous: list[str] | None) -> list[str] | None:
-    dest = repo.local_path
+    dest = repo.clone_dir
     print(f"\n## {repo.github}")
+    print(f"- clone: {dest}")
     if not (dest / ".git").is_dir():
         print("- NOT CLONED — run sync first")
         return None
@@ -188,10 +233,10 @@ def audit_repo(repo: CatalogRepo, previous: list[str] | None) -> list[str] | Non
 
 
 def print_orphans(skill: str, repos: list[CatalogRepo]) -> None:
-    skill_root = (REFERENCES_ROOT / skill).resolve()
+    skill_root = REFERENCES_ROOT / skill
     if not skill_root.is_dir():
         return
-    known = {r.local_path for r in repos}
+    known = {r.clone_dir for r in repos}
     for clone in sorted(skill_root.iterdir()):
         if clone not in known:
             print(f"\nORPHAN clone not in catalog: {clone}")
@@ -228,6 +273,7 @@ def audit(skill_dir: Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("sync", "audit"):
+    commands = {"sync": sync, "sync-if-due": sync_if_due, "audit": audit}
+    if len(sys.argv) != 3 or sys.argv[1] not in commands:
         sys.exit(__doc__)
-    {"sync": sync, "audit": audit}[sys.argv[1]](Path(sys.argv[2]).expanduser())
+    commands[sys.argv[1]](Path(sys.argv[2]).expanduser())

@@ -1,6 +1,6 @@
 ---
 name: design-change
-description: Design session for changing an existing (brownfield) system — turns a rough change idea into a sound, evidence-checked design the user fully understands, written down as plain-language design docs, before any implementation plan exists. Explains the current system, discusses the design one question at a time, then critiques its own design in a loop (goal met? weak spots? side effects? simpler alternative? premises true in the code?) until no open question is left. Use whenever the user wants to understand an existing system and decide how to change it before planning, asks for a "design doc", a "design doc in simple words", "explain it to me like a junior", or wants to stress-test a design across several repos or services — even if they don't name this skill. Not for greenfield projects with no code yet.
+description: Design session for changing an existing (brownfield) system — turns a rough change idea into a sound, evidence-checked design the user fully understands, written down as plain-language design docs, before any implementation plan exists. Explains the current system, compares two or three approaches, discusses the design one question at a time, then critiques its own design in a loop (goal met? weak spots? side effects? simpler alternative? premises true in the code? the clean-architecture guide's questions?) until no open question is left. Use whenever the user wants to understand an existing system and decide how to change it before planning, asks for a "design doc", a "design doc in simple words", "explain it to me like a junior", or wants to stress-test a design across several repos or services — even if they don't name this skill. Not for greenfield projects with no code yet.
 ---
 
 # Design Change
@@ -46,13 +46,21 @@ done, not only what they asked for, confirmed in one line. Every later step is j
 Read the relevant code and docs, and follow the Glossary and ADRs section of
 `~/.claude/shared/planning-context.md`; a recorded decision stays settled unless the user reopens it. Explain how
 things work **today** before proposing anything: the user needs the current system in their head to judge a change.
-Find the root cause of the problem, not only the symptom the user named — the best fix is often in another component
+Find the root cause of the problem, not only the symptom the user named — the best fix is often in another module
 than the one the user started from.
 
 ### 2. Discuss the design
 
+- Read the clean-architecture guide, `~/.claude/shared/codebase-design.md`: the design is judged by its principles, in
+  its terms.
+- Before recommending, lay out two or three approaches — the smallest that reaches the goal among them, and one that is
+  not the obvious one — then compare them and recommend the one that adds least. Laying them out first keeps the first
+  idea from winning by default. The others go into Not now, each with why.
+- Start from the smallest design that reaches the goal; add a part only when you can name the problem it solves.
+- When the change is too big for one plan, one implement run and one commit, suggest splitting it into several
+  designs.
 - Prefer what already exists: an existing mechanism, queue, setting or pattern beats a new one.
-- Fix at the root cause, in the component that owns the problem, over a workaround in the caller.
+- Fix at the root cause, in the module that owns the problem, over a workaround in the caller.
 - Look at how a well-known system solves the same problem (for example Claude / Anthropic's API, Kubernetes, a
   standard protocol) and say what to take from it and what not.
 - Leave nothing open that an educated guess can close: give every value a default, say it is a guess, and name the
@@ -66,8 +74,9 @@ Write when the user asks, or when the design has settled enough that writing it 
 evidence file per repo the change touches, named per the Change folder section, the design docs linked to each other.
 Structure:
 
-1. Goal (what must be true once the change is done, who it serves, what success looks like, the key constraints)
-2. The pieces (a small diagram and a word table)
+1. Goal (what must be true once the change is done, who it serves, what success looks like, the key constraints,
+   the qualities that matter)
+2. The pieces (a small diagram, a word table and a module table)
 3. How it works today
 4. The problem
 5. How others do it (optional)
@@ -83,6 +92,7 @@ Keep it for humans:
 - The word table defines the few terms this change's reader needs, even ones the glossary already has: copy those
   definitions from the glossary word for word. When a new domain term or a hard-to-reverse decision settles, record
   it in the glossary or as an ADR only if the user said yes to that kind at the start.
+- The module table lists each module the change adds or changes, with its responsibility in one line.
 - Every implementation detail found along the way goes into the evidence file of the repo it is about, with
   `file:line` evidence. Nothing found is lost; the design doc just does not carry it. Name a secret or personal record
   by its variable or kind, never its value: these files are shared.
@@ -106,9 +116,9 @@ After every design change, before the user has to ask, run this review and repor
 - **Premises:** is every other "today the code does X" still true? Re-check the claims the design leans on.
 - **Premortem:** "It is six months later and this failed. Why?" Name the most likely cause and the smallest check
   that would catch it now.
-- **Coupling:** does it tie components' settings or behaviour together more than needed?
+- **Clean-architecture guide:** ask each of the guide's questions of the modules in the module table.
 - **Architecture:** once, in the first round after the design has settled, invoke `improve-codebase-architecture` in
-  scoped mode on the components the design touches, and treat its deepening opportunities as findings of that round.
+  scoped mode on the modules the design touches, and treat its findings as findings of that round.
 
 For each finding give a fix and a recommendation. Let the user decide; record the decision; update the design doc.
 Repeat until a round finds nothing worth fixing and the open-questions section is empty.
@@ -125,25 +135,23 @@ is overconfident; do not validate"). Give it the design, its
 constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
 missed.
 
-Sort each finding before acting on it:
+Sort each finding as `~/.claude/shared/finding-sorts.md` defines the sorts before acting on it:
 
-- **misread** — the validator got the design wrong: no change, but check whether the design doc invited the
-  misreading;
+- **misread** — no change, but check whether the design doc invited the misreading;
 - **actionable** — a wrong or imprecise claim, or a broken premise: fix the design doc if it changes meaning,
   otherwise record it in the evidence file;
-- **trade-off** — true, but already accepted: no change;
-- **noise** — no change.
+- **trade-off** and **noise** — no change.
 
 If two validation rounds bring findings but nothing actionable, stop validating.
 
 ### 6. Hand off
 
-The design is ready when the design docs have no open questions, the last critique round found nothing to fix and the
-validation is applied. Then check understanding: write back a short summary — goal, who it serves, what success
-looks like, the key constraints, what is out of scope — and ask the user to confirm it. Only an explicit "yes"
-counts; "sounds good" or "whatever you think" means something is still unclear, so ask which part. Write the
-confirmed summary into each design doc's Goal section, so later stages read it there. The session ends there: the
-design docs and the evidence file are the deliverable.
+The design is ready when the design docs have no open questions, the last critique round found nothing to fix and
+the validation is applied. Then check understanding: write back a short summary — goal, who it serves, what success
+looks like, the key constraints, the qualities that matter, what is out of scope — and ask the user to confirm it.
+Only an explicit "yes" counts; "sounds good" or "whatever you think" means something is still unclear, so ask which
+part. Write the confirmed summary into each design doc's Goal section, so later stages read it there. The session
+ends there: the design docs and the evidence file are the deliverable.
 
 ## Working practices
 

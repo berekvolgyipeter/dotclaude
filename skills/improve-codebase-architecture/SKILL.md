@@ -1,15 +1,15 @@
 ---
 name: improve-codebase-architecture
-description: Find deepening opportunities in a codebase, informed by the domain language in GLOSSARY.md and the decisions in docs/adr/. Use when the user wants to improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, or make a codebase more testable and AI-navigable.
+description: Find where a codebase's modules should be deepened or reshaped, judged by clean-architecture principles, informed by the domain language in GLOSSARY.md and the decisions in docs/adr/. Use when the user wants to improve architecture, find refactoring opportunities, consolidate tightly-coupled modules, or make a codebase more testable and AI-navigable.
 ---
 
 # Improve Codebase Architecture
 
-Surface architectural friction and propose **deepening opportunities** — refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
+Surface architectural friction and propose where modules should be **deepened** (a shallow module turned into a deep one) or **reshaped** (a responsibility, dependency or seam moved to where it belongs). The aim is testability and AI-navigability.
 
 ## Vocabulary
 
-Read `~/.claude/shared/codebase-design.md` for the architecture vocabulary (**module**, **interface**, **depth**, **seam**, **adapter**, **leverage**, **locality**) and its principles (the deletion test, "the interface is the test surface", "one adapter = hypothetical seam, two = real"). Use these terms exactly in every suggestion.
+Read `~/.claude/shared/codebase-design.md`, the clean-architecture guide: its vocabulary, its principles with their questions, its design smells and its Findings section. Use its terms exactly in every suggestion, and judge by all of it.
 
 This skill is _informed_ by the project's domain model. The domain language gives names to good seams; ADRs record decisions the skill should not re-litigate.
 
@@ -18,8 +18,8 @@ This skill is _informed_ by the project's domain model. The domain language give
 When invoked on a design or plan rather than the whole codebase, review only what it touches, then stop:
 
 1. Read the design or plan, its goal, and the glossary and ADRs in its area, found where section 1 of `~/.claude/shared/domain-docs.md` says. Write no domain docs in this mode — the calling skill owns them.
-2. Explore only the modules it builds or modifies and their direct callers, with an Explore agent as in step 1 below — without step 1's domain-docs question or its scan of the commit history.
-3. Reply in text — no HTML report, no grilling loop. For each deepening opportunity: the modules involved, the friction, the deepening, its recommendation strength (`Strong`, `Worth exploring`, `Speculative`), and what the design should do about it — take it now because the change touches it anyway, avoid making it worse, or leave it for later. Lead with any place where the design itself adds a shallow module or a hypothetical seam. Reply "no findings" when there are none.
+2. Explore only the modules it builds or modifies, their direct callers, and the closest existing modules of the same kind, with an Explore agent as in step 1 below — without step 1's domain-docs question or its scan of the commit history.
+3. Reply in text — no HTML report, no grilling loop. For each finding: the modules involved, the friction and what it rests on, the change (deepen or reshape), its recommendation strength (`Strong`, `Worth exploring`, `Speculative`), and what the design should do about it — take it now because the change touches it anyway, avoid making it worse, or leave it for later. Lead with the smells the design itself adds and the places where it departs from the existing modules of the same kind. Reply "no findings" when there are none.
 
 ## Process
 
@@ -39,6 +39,8 @@ Then use the Agent tool with `subagent_type=Explore` to walk the codebase. Don't
 
 Apply the **deletion test** to anything you suspect is shallow: would deleting it concentrate complexity, or just move it? A "yes, concentrates" is the signal you want.
 
+Exploring stays open-ended; a candidate is reported only when it meets the guide's Findings section.
+
 ### 2. Present candidates as an HTML report
 
 Write a self-contained HTML file to the OS temp directory so nothing lands in the repo. Resolve the temp dir from `$TMPDIR`, falling back to `/tmp` (or `%TEMP%` on Windows), and write to `<tmpdir>/architecture-review-<timestamp>.html` so each run gets a fresh file. Open it for the user — `xdg-open <path>` on Linux, `open <path>` on macOS, `start <path>` on Windows — and tell them the absolute path.
@@ -48,15 +50,16 @@ The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via C
 Render each candidate as a card with:
 
 - **Files** — which files/modules are involved
+- **Rests on** — the principle, smell, written rule or recorded decision it cites
 - **Problem** — why the current architecture is causing friction
 - **Solution** — plain English description of what would change
 - **Benefits** — explained in terms of locality and leverage, and how tests would improve
-- **Before / After diagram** — side-by-side, custom-drawn, illustrating the shallowness and the deepening
+- **Before / After diagram** — side-by-side, custom-drawn, illustrating the friction and the change
 - **Recommendation strength** — one of `Strong`, `Worth exploring`, `Speculative`, rendered as a badge
 
 End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
 
-**Use GLOSSARY.md vocabulary for the domain, and the codebase-design vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
+**Use GLOSSARY.md vocabulary for the domain, and the guide's vocabulary for the architecture.** If `GLOSSARY.md` defines "Order," talk about "the Order intake module" — not "the FooBarHandler," and not "the Order service."
 
 **ADR conflicts**: if a candidate contradicts an existing ADR, only surface it when the friction is real enough to warrant revisiting the ADR. Mark it clearly in the card (e.g. a warning callout: _"contradicts ADR-0007 — but worth reopening because…"_). Don't list every theoretical refactor an ADR forbids.
 
@@ -66,10 +69,10 @@ Do NOT propose interfaces yet. After the file is written, ask the user: "Which o
 
 ### 3. Grilling loop
 
-Once the user picks a candidate, drop into a grilling conversation. Walk the design tree with them — constraints, dependencies, the shape of the deepened module, what sits behind the seam, what tests survive.
+Once the user picks a candidate, drop into a grilling conversation. Walk the design tree with them — constraints, dependencies, the shape of the changed module, what sits behind the seam, what tests survive.
 
 Record these inline as decisions crystallize, for each kind of domain doc the user said yes to at the start:
 
-- **Naming a deepened module after a concept not in the glossary, or sharpening a fuzzy term?** Add or update the term in the glossary.
+- **Naming a changed module after a concept not in the glossary, or sharpening a fuzzy term?** Add or update the term in the glossary.
 - **User rejects the candidate with a load-bearing reason?** Write an ADR when the rejection passes the test in section 4 of `~/.claude/shared/domain-docs.md`, so future architecture reviews don't re-suggest it.
-- **Want to explore alternative interfaces for the deepened module?** See [interface-design.md](references/interface-design.md).
+- **Want to explore alternative interfaces for the changed module?** See [interface-design.md](references/interface-design.md).
