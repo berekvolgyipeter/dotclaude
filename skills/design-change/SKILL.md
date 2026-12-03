@@ -135,14 +135,12 @@ is overconfident; do not validate"). Give it the design, its
 constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
 missed.
 
-Sort each finding before acting on it:
+Sort each finding as `~/.claude/shared/finding-sorts.md` defines the sorts before acting on it:
 
-- **misread** — the validator got the design wrong: no change, but check whether the design doc invited the
-  misreading;
+- **misread** — no change, but check whether the design doc invited the misreading;
 - **actionable** — a wrong or imprecise claim, or a broken premise: fix the design doc if it changes meaning,
   otherwise record it in the evidence file;
-- **trade-off** — true, but already accepted: no change;
-- **noise** — no change.
+- **trade-off** and **noise** — no change.
 
 If two validation rounds bring findings but nothing actionable, stop validating.
 

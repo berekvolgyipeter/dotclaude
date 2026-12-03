@@ -238,7 +238,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash $HOME/.claude/hooks/list-excluded-commands.sh"
+            "command": "bash $HOME/.claude/hooks/excluded-commands.sh notice"
           },
           {
             "type": "command",
@@ -253,7 +253,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash $HOME/.claude/hooks/standalone-excluded-commands.sh"
+            "command": "bash $HOME/.claude/hooks/excluded-commands.sh guard"
           }
         ]
       }

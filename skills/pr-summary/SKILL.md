@@ -17,12 +17,14 @@ and follow it with the remaining arguments.
 
 ## Step 2: Find the Validation Report
 
-`<repo>` below is the basename of CHANGE_SET_ROOT. In a folder, prefer `validation-<repo>.md` over `validation.md`.
+A validation report is named as the Change folder section of `~/.claude/shared/planning-context.md` says; the repo's
+name is the basename of CHANGE_SET_ROOT. In a folder holding both forms, take the one with the repo's name.
 
 - **With a change folder** — its report for the chosen repo; none in it → as **None found**.
-- **Without one** — among `<CHANGE_SET_ROOT>/.claude/plans/*/validation-<repo>.md` and `…/validation.md`, the reports whose `**Branch:**` line
-  names CURRENT_BRANCH; take the report in the folder with the highest number prefix. A change spanning several repos
-  keeps its folder outside them, so its report is found only when the change folder is passed.
+- **Without one** — among the repo's validation reports in the folders under `<CHANGE_SET_ROOT>/.claude/plans/`, the
+  reports whose `**Branch:**` line names CURRENT_BRANCH; take the report in the folder with the highest number prefix.
+  A change spanning several repos keeps its folder outside them, so its report is found only when the change folder
+  is passed.
 - **None found** — leave out Evidence, Risk and Deferred.
 
 Remember the report's `**Date:**` and its title, the H1 without `Validation — `: they tell the reader which change was

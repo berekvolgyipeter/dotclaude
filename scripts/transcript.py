@@ -1,5 +1,9 @@
-"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, the files
-they edited, and the instructions Claude Code put in front of the agent.
+"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, the friction
+signals they hold, the files they edited, and the instructions Claude Code put in front of the agent.
+
+Two kinds of user entry are kept apart: a human message is what the human typed, a message queued mid-turn included;
+a turn start is any non-meta user entry that is not only tool results — a typed prompt or a slash command, say — and
+never a queued message, which arrives as an attachment.
 
 Runs on Python 3.9+ with the standard library only.
 """
@@ -7,6 +11,7 @@ Runs on Python 3.9+ with the standard library only.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -65,13 +70,15 @@ class LineKind(str, Enum):
     INTERRUPTED = "interrupted"
 
 
-class ToolOutcome(str, Enum):
-    """Who stopped or questioned a tool call; each value is the signals column it counts toward."""
+class Signal(str, Enum):
+    """A sign of friction in a session; each value is the signals column it counts toward."""
 
     PROMPT = "prompts"
     DENIAL = "denials"
     HOOK_REJECTION = "hook_rejections"
     FAILURE = "failures"
+    SANDBOX_BLOCK = "sandbox_blocks"
+    INTERRUPT = "interrupts"
 
 
 @dataclass(frozen=True)
@@ -132,7 +139,7 @@ class SessionOutliner:
 
     tool_labels: dict[str, str] = field(default_factory=dict)
     lines: list[OutlineLine] = field(default_factory=list)
-    outcomes: list[ToolOutcome] = field(default_factory=list)
+    signals: list[Signal] = field(default_factory=list)
 
     def outline(self, entries: list[dict]) -> list[OutlineLine]:
         for entry in entries:
@@ -148,6 +155,7 @@ class SessionOutliner:
             self.lines.append(OutlineLine(LineKind.HUMAN, text))
         elif is_interruption(entry):
             self.lines.append(OutlineLine(LineKind.INTERRUPTED, f"[{time}] INTERRUPTED by human"))
+            self.signals.append(Signal.INTERRUPT)
         elif entry.get("type") == ASSISTANT_ENTRY:
             self._add_assistant_content(time, content)
         elif entry.get("type") == USER_ENTRY and isinstance(content, list):
@@ -174,12 +182,13 @@ class SessionOutliner:
                 failure = shorten(single_line(extract_text(block.get("content") or "")), MAX_FAILURE_CHARS)
                 self.lines.append(OutlineLine(LineKind.FAILED, f"[{time}] FAILED {label}: {failure}"))
             self._add_permission(time, entry, label)
-            outcome = classify_tool_outcome(entry, block)
-            if outcome is not None:
-                self.outcomes.append(outcome)
+            signal = classify_tool_signal(entry, block)
+            if signal is not None:
+                self.signals.append(signal)
         if entry.get("sandboxViolations"):
             text = f"[{time}] SANDBOX: {json.dumps(entry['sandboxViolations'])}"
             self.lines.append(OutlineLine(LineKind.SANDBOX, text))
+            self.signals.append(Signal.SANDBOX_BLOCK)
 
     def _add_refusal(self, time: str, label: str, result_text: str) -> None:
         text = f"[{time}] REJECTED by human: {label}"
@@ -198,16 +207,22 @@ class SessionOutliner:
             self.lines.append(OutlineLine(LineKind.DENIED, text))
 
 
-def classify_tool_outcome(entry: dict, result_block: dict) -> ToolOutcome | None:
+def classify_tool_signal(entry: dict, result_block: dict) -> Signal | None:
     """Classifies a tool result by who decided on the call, never by its text, which can quote anything."""
     decision = PermissionDecision.from_entry(entry)
     if decision.verdict == REJECT_VERDICT and decision.source == HOOK_SOURCE:
-        return ToolOutcome.HOOK_REJECTION
+        return Signal.HOOK_REJECTION
     if decision.verdict == REJECT_VERDICT and (decision.source == CONFIG_SOURCE or decision.is_rule_match):
-        return ToolOutcome.DENIAL
+        return Signal.DENIAL
     if decision.is_human_answer or decision.is_human_refusal:
-        return ToolOutcome.PROMPT
-    return ToolOutcome.FAILURE if result_block.get("is_error") else None
+        return Signal.PROMPT
+    return Signal.FAILURE if result_block.get("is_error") else None
+
+
+def count_signals(entries: list[dict]) -> Counter[Signal]:
+    outliner = SessionOutliner()
+    outliner.outline(entries)
+    return Counter(outliner.signals)
 
 
 def read_entries(transcript: Path) -> list[dict]:
@@ -242,6 +257,14 @@ def human_text(entry: dict) -> str | None:
         if entry.get("type") == ATTACHMENT_ENTRY and is_queued_human
         else None
     )
+
+
+def is_turn_start(entry: dict) -> bool:
+    """Whether the entry starts a turn: a non-meta user entry that is not only tool results."""
+    if entry.get("type") != USER_ENTRY or entry.get("isMeta"):
+        return False
+    content = (entry.get("message") or {}).get("content")
+    return isinstance(content, str) or any(block.get("type") != TOOL_RESULT_BLOCK for block in content or [])
 
 
 def is_interruption(entry: dict) -> bool:
@@ -301,6 +324,12 @@ def edited_paths(entries: list[dict]) -> list[str]:
                 tool_input = block.get("input") or {}
                 paths.append(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
     return paths
+
+
+def turn_edited_paths(entries: list[dict]) -> list[str]:
+    """The files the agent changed since the last turn start, each once, in first-edit order."""
+    turn_start = max((index for index, entry in enumerate(entries) if is_turn_start(entry)), default=-1)
+    return list(dict.fromkeys(path for path in edited_paths(entries[turn_start + 1 :]) if path))
 
 
 def read_instructions(entries: list[dict]) -> dict[str, list[InstructionVersion]]:

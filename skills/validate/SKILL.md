@@ -17,8 +17,9 @@ Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user
 ## 1. Resolve the Inputs
 
 - **Change folder** — the one the request names, else the one this conversation worked in, else none.
-- **Plan and design** — the change folder's `plan.md` and `design.md` (or `plan-<repo>.md`, `design-<repo>.md`; when
-  the folder holds one plan per repo and the request names none, ask which repo before anything else).
+- **Plan and design** — the change folder's plan and design, named as the Change folder section of
+  `~/.claude/shared/planning-context.md` says; when the folder holds one plan per repo and the request names none, ask
+  which repo before anything else.
 - **Goal** — the design's Goal section, else the plan's, else what the user wants to be true as this conversation
   settled it. With none of these, ask for it in one line, with your best reading as the recommended answer.
 - **Change set** — follow `~/.claude/shared/change-set.md` in delta mode, naming the plan's repo when the plan names
@@ -41,13 +42,12 @@ share them.
 ## 3. Sort the Findings
 
 First merge findings that point at the same problem — the checks overlap, so one bug often comes back two or three
-times; keep the clearest wording and the highest severity. Then sort each finding before showing anything:
+times; keep the clearest wording and the highest severity. Then sort each finding before showing anything, as
+`~/.claude/shared/finding-sorts.md` defines the sorts:
 
-- **misread** — the helper got the goal, plan or design wrong: drop it, and note whether the plan or design invited
-  the misreading;
-- **actionable** — true and worth acting on: keep it;
-- **trade-off** — true, but already accepted: by the design, the plan, the conversation or an earlier as-is answer;
-  drop it. An entry in the plan's Execution Record accepts nothing: it is the author's note, not an agreement;
+- **misread** — drop it, and note whether the plan or design invited the misreading;
+- **actionable** — keep it;
+- **trade-off** — drop it, noting what accepted it;
 - **noise** — drop it.
 
 Keep every dropped finding with its sort and a one-line reason for the report: you are sorting the work of the
@@ -94,9 +94,9 @@ One round fixes every fix-now finding; when nothing is to be fixed now, run only
 ## 5. Report
 
 Write the validation report in the shape `references/report.md` gives, carrying over the earlier report's as-is
-findings and unticked Deferred items that this run did not fix: `validation.md` in the change folder, or
-`validation-<repo>.md` when the folder covers several repos. Without a change folder, create one as the Change folder
-section of `~/.claude/shared/planning-context.md` says, named after the goal.
+findings and unticked Deferred items that this run did not fix, in the change folder, named as the Change folder
+section of `~/.claude/shared/planning-context.md` says. Without a change folder, create one as that section says, named
+after the goal.
 
 The checks give you the evidence and findings; Risk and the Reading Order are yours to write. Read the change set's
 diff for them: what a revert undoes, who else calls or reads what changed, and the one fact the change is safe

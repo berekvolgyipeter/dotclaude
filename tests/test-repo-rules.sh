@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
 # entry is named in README.md, every linked entry is installed in ~/.claude/, each design smell is defined in one file,
-# and the commit message rules are defined in one file.
+# the commit message rules are defined in one file, and so are the per-repo change-folder file names.
 
 set -uo pipefail
 
@@ -66,6 +66,14 @@ for phrase in 'conventional[ -]commit' '72[ -]char'; do
   [ -z "$files" ] || message_rules+="$phrase: ${files//$'\n'/ }; "
 done
 check "commit message rules are defined only in $message_home" "$message_rules"
+
+# A per-repo change-folder file name, a document name with the repo name appended, is spelled out in one section.
+layout_home="shared/planning-context.md"
+per_repo_names="$(git -C "$REPO_DIR" grep --untracked -lE '[a-z]+-<repo>\.md' -- . ":!$layout_home" \
+  ':!.claude/plans' ':!retros')"
+[ $? -le 1 ] || per_repo_names="git grep failed"
+grep -qE '[a-z]+-<repo>\.md' "$REPO_DIR/$layout_home" || per_repo_names+=" $layout_home no longer spells them out"
+check "per-repo change-folder file names are spelled out only in $layout_home" "${per_repo_names//$'\n'/ }"
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

@@ -41,10 +41,10 @@ of what you pass on. Keep the loaded content available to paste verbatim into th
 
 ## Step 2: Plan the Review
 
-From the overview, take the changed files, untracked files, and DIFF_BASE; in unstaged mode, where DIFF_BASE is none,
-leave it out of every command below. Drop every file under `.claude/plans/`: design docs, plans and reports there are
-not code. Size what is left by its **added lines**: the insertions `git -C <root> diff --shortstat <DIFF_BASE> --
-<files>` reports, plus the line count of each untracked file. Deleted lines don't count.
+From the overview, take the changed files, untracked files, and DIFF_BASE. Drop every file under `.claude/plans/`:
+design docs, plans and reports there are not code. Size what is left by its **added lines**: the insertions
+`git -C <root> diff --shortstat <DIFF_BASE> -- <files>` reports, plus the line count of each untracked file. Deleted
+lines don't count.
 
 Decide from file names, the stat and a count of security markers in the added lines — `git -C <root> diff
 <DIFF_BASE> -- <files> | grep -E '^\+[^+]' | grep -ciE '<pattern>'` (and `grep -ciE` on the untracked files). This

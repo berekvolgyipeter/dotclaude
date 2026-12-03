@@ -151,6 +151,8 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
 | [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
+| [shared/session-outline.md](shared/session-outline.md) | What each line of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
+| [shared/finding-sorts.md](shared/finding-sorts.md) | The four sorts a review or validation finding gets, and what counts as already accepted |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -208,10 +210,9 @@ Event-driven shell scripts registered in `settings.json`.
 
 | Hook | Event | Description |
 |------|-------|-------------|
-| [standalone-excluded-commands.sh](hooks/standalone-excluded-commands.sh) | `PreToolUse` | Denies Bash calls that mix a `sandbox.excludedCommands` entry with other commands, since those run sandboxed. `list-excluded-commands.sh` lists these commands up front |
+| [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Lists the session's `sandbox.excludedCommands` entries and how to call them so they run unsandboxed — alone in their Bash call — and denies Bash calls that mix one with anything else |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
-| [list-excluded-commands.sh](hooks/list-excluded-commands.sh) | `SessionStart` | Lists the `sandbox.excludedCommands` entries and how to call them so they run unsandboxed: alone, with no pipes, `$()`, backticks or redirects |
-| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited since the last user prompt, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
 
 ### [Output Styles](output-styles/)
 
@@ -227,8 +228,8 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
 | [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none`, for the Stop hook and the engineering skills |
-| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines, friction counts and the instructions their agents were given, for `retro` and `learn` |
-| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines, permission outcomes and the instructions put in front of the agent, for `sessions.py` |
+| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines, friction counts, the files edited in the current turn and the instructions their agents were given, for `retro`, `learn` and the Stop hook |
+| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines, friction signals, edited files and the instructions put in front of the agent, for `sessions.py` |
 
 ### [settings.json](settings.json)
 

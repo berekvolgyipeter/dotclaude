@@ -10,8 +10,7 @@ listed as not running, which you report whatever its focus: nobody else will.
 The prompt gives you:
 
 - **CHANGE_SET_ROOT** and **DIFF_BASE** — file paths are relative to CHANGE_SET_ROOT, which may differ from your
-  working directory. A DIFF_BASE of none means only unstaged work is under review: drop `{DIFF_BASE}` from every
-  `git diff` below, and read a file's old content with `git -C {CHANGE_SET_ROOT} show :{file}`.
+  working directory. An empty DIFF_BASE leaves its place in the commands below blank.
 - **Files** — the files to review: the whole change set, or one batch of it, each with its status.
 - **Standards** — the coding rules that apply to these files, and the repo's own instructions, or "None".
 - **Focus hint** — an area the user wants looked at especially closely, or "None". It sharpens your attention; it

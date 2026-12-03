@@ -8,6 +8,7 @@
 set -uo pipefail
 
 READER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/sessions.py"
+FORMAT_DOC="$(dirname "$READER")/../shared/session-outline.md"
 FAILS=0
 
 # --- fixture helpers ---
@@ -225,6 +226,21 @@ for view in human harness; do
   [ "$(wc -l <"$WORK/$view/s1.md")" -lt "$(wc -l <"$WORK/full/s1.md")" ] || is_ok=0
 done
 report "every view line appears verbatim and in order in the full outline" "$is_ok"
+
+new_case
+every_kind_session
+run outline --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+# Each line kind is the outline line's first word after its time, a Subagent heading, or the reason under a refusal.
+kinds="$(sed -nE 's/^ *\[[0-9:]{5}\] ([A-Z]+).*/\1/p; s/^(## Subagent) .*/\1/p; s/^ *(reason:) .*/\1/p' \
+  "$WORK/out/s1.md" | sort -u)"
+unnamed=""
+while IFS= read -r kind; do
+  grep -qF -- "\`$kind" "$FORMAT_DOC" || unnamed+="$kind "
+done <<<"$kinds"
+is_ok=0
+[ "$STATUS" = 0 ] && [ "$(wc -l <<<"$kinds")" -ge 11 ] && [ -z "$unnamed" ] && is_ok=1
+[ -z "$unnamed" ] || echo "       not in $FORMAT_DOC: $unnamed"
+report "the outline-format doc names every kind of outline line" "$is_ok"
 
 LONG_REASON="too broad: only delete build/tmp, since build/cache holds the vendored wheels that take twenty minutes \
 to rebuild from source on this machine, and the release script reads build/manifest.json, which must survive between \

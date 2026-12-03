@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Finds Claude Code session transcripts for a scope, writes compact outlines of them, counts their friction and writes
-the instructions their agents were given.
+"""Finds Claude Code session transcripts for a scope, writes compact outlines of them, counts their friction, lists the
+files edited in the current turn and writes the instructions their agents were given.
 
 Usage:
   sessions.py find --session ID | --root DIR --branch NAME | --folder DIR | --since ISO_TIME
@@ -11,6 +11,9 @@ Usage:
       everything but the replies
   sessions.py signals TRANSCRIPT...
       a tab-separated header, one row per session (its subagents included), then total and average rows
+  sessions.py turn-edits TRANSCRIPT
+      one path per line: the files the session's own agent changed with Edit, Write or NotebookEdit since the turn
+      started
   sessions.py instructions --out DIR [--agent ID] TRANSCRIPT
       one "<file path>\t<size in bytes>" line per source of what Claude Code put in front of the session's agent, or
       the subagent's with --agent, besides the conversation: the built-in instructions, the tools and each kind of
@@ -36,18 +39,18 @@ from transcript import (
     LineKind,
     OutlineLine,
     SessionOutliner,
+    Signal,
+    count_signals,
     edited_paths,
     human_text,
     read_entries,
     read_instructions,
     single_line,
+    turn_edited_paths,
 )
 
 MIN_HUMAN_MESSAGES = 2
 HUMAN_VIEW_TOOLS = ("Skill", "Agent", *EDITING_TOOLS)
-SANDBOX_BLOCKS_COLUMN = "sandbox_blocks"
-INTERRUPTS_COLUMN = "interrupts"
-SIGNAL_COLUMNS = ("prompts", "denials", "hook_rejections", "failures", SANDBOX_BLOCKS_COLUMN, INTERRUPTS_COLUMN)
 
 
 class SessionReaderError(Exception):
@@ -63,6 +66,10 @@ class SubagentNotFoundError(SessionReaderError):
 
 
 class NoInstructionsError(SessionReaderError):
+    pass
+
+
+class TranscriptUnreadableError(SessionReaderError):
     pass
 
 
@@ -193,27 +200,32 @@ def write_instructions(transcript: Path, out_dir: Path, agent_id: str | None) ->
         print(f"{instructions_path}\t{instructions_path.stat().st_size}")
 
 
-def count_signals(transcript: Path) -> Counter[str]:
-    """The session's signals, its subagents' included, keyed by signals column."""
-    counts: Counter[str] = Counter()
+def count_session_signals(transcript: Path) -> Counter[Signal]:
+    """The session's signals, its subagents' included."""
+    counts: Counter[Signal] = Counter()
     for path in [transcript, *subagent_transcripts(transcript)]:
-        outliner = SessionOutliner()
-        lines = outliner.outline(read_entries(path))
-        counts.update(outcome.value for outcome in outliner.outcomes)
-        counts[SANDBOX_BLOCKS_COLUMN] += sum(1 for line in lines if line.kind is LineKind.SANDBOX)
-        counts[INTERRUPTS_COLUMN] += sum(1 for line in lines if line.kind is LineKind.INTERRUPTED)
+        counts.update(count_signals(read_entries(path)))
     return counts
 
 
 def print_signals(transcripts: list[Path]) -> None:
-    print("\t".join(["session", *SIGNAL_COLUMNS]))
-    total: Counter[str] = Counter()
+    print("\t".join(["session", *(signal.value for signal in Signal)]))
+    total: Counter[Signal] = Counter()
     for transcript in transcripts:
-        counts = count_signals(transcript)
+        counts = count_session_signals(transcript)
         total.update(counts)
-        print("\t".join([transcript.stem, *(str(counts[column]) for column in SIGNAL_COLUMNS)]))
-    print("\t".join(["total", *(str(total[column]) for column in SIGNAL_COLUMNS)]))
-    print("\t".join(["average", *(f"{total[column] / len(transcripts):.1f}" for column in SIGNAL_COLUMNS)]))
+        print("\t".join([transcript.stem, *(str(counts[signal]) for signal in Signal)]))
+    print("\t".join(["total", *(str(total[signal]) for signal in Signal)]))
+    print("\t".join(["average", *(f"{total[signal] / len(transcripts):.1f}" for signal in Signal)]))
+
+
+def print_turn_edits(transcript: Path) -> None:
+    try:
+        entries = read_entries(transcript)
+    except OSError as error:
+        raise TranscriptUnreadableError(f"cannot read transcript {transcript}: {error.strerror}") from error
+    for path in turn_edited_paths(entries):
+        print(path)
 
 
 def session_transcripts() -> list[Path]:
@@ -305,6 +317,8 @@ def parse_arguments() -> argparse.Namespace:
     outline_parser.add_argument("transcripts", type=Path, nargs="+")
     signals_parser = commands.add_parser("signals")
     signals_parser.add_argument("transcripts", type=Path, nargs="+")
+    turn_edits_parser = commands.add_parser("turn-edits")
+    turn_edits_parser.add_argument("transcript", type=Path)
     instructions_parser = commands.add_parser("instructions")
     instructions_parser.add_argument("--out", type=Path, required=True)
     instructions_parser.add_argument("--agent", type=non_empty_text)
@@ -334,6 +348,8 @@ def main() -> int:
             write_outlines(arguments.transcripts, arguments.out, arguments.view)
         elif arguments.command == "instructions":
             write_instructions(arguments.transcript, arguments.out, arguments.agent)
+        elif arguments.command == "turn-edits":
+            print_turn_edits(arguments.transcript)
         else:
             print_signals(arguments.transcripts)
     except SessionReaderError as error:

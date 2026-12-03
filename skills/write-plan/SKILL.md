@@ -69,4 +69,4 @@ Check the draft and fix every issue in place before saving:
 
 ## Step 6 — Save
 
-Save the plan with the Write tool as `plan.md`, or `plan-<repo>.md` when the change spans several repos: in the change folder of the design it builds on, or else in a new change folder named per the Change folder section of `~/.claude/shared/planning-context.md`. Report the saved path.
+Save the plan with the Write tool, under the plan's file name from the Change folder section of `~/.claude/shared/planning-context.md`, in the change folder of the design it builds on, or else in a new change folder named as that section says. Report the saved path.

@@ -21,7 +21,7 @@ Split the arguments into tokens:
 ### 3. Keep candidates with changes
 
 - **Delta mode:** `git -C <root> status --porcelain` is non-empty.
-- **PR mode:** the root is on a branch with commits ahead of its base: `git -C <root> rev-list --count origin/<base>..HEAD` is above 0. The base is the one from the arguments, else the remote default branch (`git -C <root> symbolic-ref --short refs/remotes/origin/HEAD`, minus `origin/`), else whichever of `main`/`master` exists on origin (`git -C <root> rev-parse --verify --quiet origin/<name>`). If none resolves, stop and ask the user to name the base branch.
+- **PR mode:** the root is on a branch with commits ahead of its base: `git -C <root> rev-list --count origin/<base>..HEAD` is above 0. The base is the one from the arguments, else the root's default branch (see Default Branch). If neither exists, stop and ask the user to name the base branch.
 - **Unstaged mode:** `git -C <root> status --porcelain` shows a line whose second column is not a space — an unstaged edit, or `??` for an untracked file.
 
 ### 4. Pick one
@@ -40,9 +40,13 @@ Address the chosen root with `git -C <root>`; never `cd`.
 - **DIFF_BASE**:
   - Delta mode: `HEAD`.
   - PR mode: `git -C <root> merge-base HEAD origin/<base>`.
-  - Unstaged mode: none — the working tree is compared against the index, so staged work is left out. Every `git diff <DIFF_BASE>` below then runs with no base (`git -C <root> diff -M -- <file>`), and a file's old content is its staged version, `git -C <root> show :<file>`.
+  - Unstaged mode: empty — the working tree is compared against the index, so staged work is left out. Every command that names `<DIFF_BASE>` works with its place left blank, and a file's old content, `git -C <root> show <DIFF_BASE>:<file>`, is then its staged version.
 - **Changed files** — `git -C <root> diff --name-status -M <DIFF_BASE>`, so each file's status (added, modified, deleted, renamed) is known. In PR mode this compares the working tree, so uncommitted edits are included — the change set covers what the commits will contain once they are made.
 - **Untracked files** — `git -C <root> ls-files --others --exclude-standard`.
 - **Commits** (PR mode) — `git -C <root> log --oneline <DIFF_BASE>..HEAD`.
 
 Read per-file diffs on demand with `git -C <root> diff -M <DIFF_BASE> -- <file>`; read untracked files directly. A deleted file has no current content — its diff is all there is.
+
+## Default Branch
+
+A repo's default branch is origin's HEAD branch (`git -C <root> symbolic-ref --short refs/remotes/origin/HEAD`, minus `origin/`), else whichever of `main` and `master` exists on origin (`git -C <root> rev-parse --verify --quiet origin/<name>`), else none. The caller decides what none means.
