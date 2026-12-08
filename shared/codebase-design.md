@@ -102,6 +102,7 @@ A finding without a ground is a preference, and acting on preferences adds compl
 
 - **Cite what it rests on:** a principle or smell from this guide, a written rule or the repo's instructions, or — where your step may read them — a recorded decision. A finding that cites nothing is taste: leave it out.
 - **A finding that cites this guide is a judgement call** ("possible Feature Envy") unless a written rule makes it binding. Where a written rule forbids what a smell flags, report a bug against the rule; where one endorses it, drop the smell.
+- **Report a smell only when its whole condition holds, and each problem once**, however many smells it matches.
 - **The repo's own instructions win over this guide.**
 
 ### Relationships

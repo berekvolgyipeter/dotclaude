@@ -1,7 +1,8 @@
 # Validation Report Template
 
-The shape of the validation report, read by the developer before the diff review. Keep the Evidence, Risk and
-Deferred headings and the Branch line exactly as shown.
+The shape of the validation report, read by the developer before the diff review. Keep exactly as shown: the Branch
+line, the Verdict's opening words, the Evidence, Risk and Deferred headings, and each scenario heading's
+`#### <scenario> — <result>` form.
 
 <report-template>
 
@@ -44,9 +45,10 @@ One block per scenario, as the run check reported it:
 
 ## Findings
 
-Every finding the developer saw, with its outcome:
+Every actionable finding, with its outcome:
 
-- #<n> <one line> — <fixed | deferred | deferred, fix failed: <what is still wrong> | as-is: <the developer's reason>>
+- #<n> <one line> — <fixed | deferred | deferred, fix failed: <what is still wrong> | deferred, needs agreement: <what
+  it would change> | not fixed: <reason> | as-is: <the developer's reason>>
 
 Every finding dropped in sorting, with its reason:
 

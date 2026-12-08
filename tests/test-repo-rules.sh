@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
 # entry is named in README.md, every linked entry is installed in ~/.claude/, each design smell is defined in one file,
-# the commit message rules are defined in one file, and so are the per-repo change-folder file names.
+# the commit message rules are defined in one file, and so are the per-repo change-folder file names and the rule for
+# deciding alone on sorted findings.
 
 set -uo pipefail
 
@@ -74,6 +75,18 @@ per_repo_names="$(git -C "$REPO_DIR" grep --untracked -lE '[a-z]+-<repo>\.md' --
 [ $? -le 1 ] || per_repo_names="git grep failed"
 grep -qE '[a-z]+-<repo>\.md' "$REPO_DIR/$layout_home" || per_repo_names+=" $layout_home no longer spells them out"
 check "per-repo change-folder file names are spelled out only in $layout_home" "${per_repo_names//$'\n'/ }"
+
+# A file that names the skip condition holds the rule for deciding alone on sorted findings. The brackets keep this
+# file from matching itself.
+deciding_home="shared/finding-sorts.md"
+deciding_phrase='harm it remove[s]'
+deciding_rule=""
+grep -qi "$deciding_phrase" "$REPO_DIR/$deciding_home" || deciding_rule+="$deciding_home no longer holds the rule; "
+files="$(git -C "$REPO_DIR" grep --untracked -liE "$deciding_phrase" -- . ":!$deciding_home" ':!.claude/plans' \
+  ':!retros')"
+[ $? -le 1 ] || files="git grep failed"
+[ -z "$files" ] || deciding_rule+="${files//$'\n'/ }"
+check "the rule for deciding alone on findings is defined only in $deciding_home" "$deciding_rule"
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

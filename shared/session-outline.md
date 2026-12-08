@@ -23,6 +23,9 @@ first, each starting with the time it happened as `[HH:MM]`.
 
 A line indented by four spaces continues the line above it: a message, reply or reason that spans several lines.
 
+Any line or reason cut for length ends in `… [<n> more chars]`. What the cut hides is unknown: a cause
+it may hide counts as not apparent.
+
 ### Whose words
 
 Only two kinds of text are the developer's own words: a `HUMAN` line, and the `reason:` under a `REJECTED by human`

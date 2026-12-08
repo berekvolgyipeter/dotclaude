@@ -66,6 +66,10 @@ if [ -n "$model" ]; then
   if [ -n "$effort" ] && [ "$effort" != "null" ]; then
     model_part="${model_part} $(printf "${MAGENTA}(%s)${RESET}" "$effort")"
   fi
+  # used_percentage is measured against the auto-compact window, not the full window shown in brackets
+  if [ -n "$ctx_size" ] && [ "$ctx_size" != "null" ] && [ "$ctx_used_tokens" -gt 0 ]; then
+    used_pct=$(awk -v n="$ctx_used_tokens" -v s="$ctx_size" 'BEGIN { printf "%.1f", n * 100 / s }')
+  fi
   if [ -n "$used_pct" ] && [ "$used_pct" != "null" ]; then
     ctx_int=$(printf "%.0f" "$used_pct")  # round float to integer for comparison
     if [ "$ctx_int" -lt 50 ]; then

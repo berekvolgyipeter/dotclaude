@@ -64,15 +64,10 @@ flowchart LR
 flowchart LR
     Done([Change built]) -->|by implement or by hand| Val[validate]
     Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
-    Checks -->|sorted findings| Dev{developer: fix now · later · as-is}
-    Checks -->|nothing actionable| UR[review-changes on unstaged work]
-    Dev -->|fix now| Fix[fix round · then rechecks]
-    Dev -->|nothing to fix now| UR
-    Fix -->|first round| UR
-    Fix -->|retry: still open| Dev
-    UR -->|sorted findings| Dev
-    Dev -->|done| Rep([validation.md in the change folder])
-    Rep -.->|after the commit| Retro[retro @change folder]
+    Checks -->|findings, decided alone| Fix[one fix round · rechecks · review-changes on unstaged work]
+    Checks -->|a fix would change what was agreed| Dev{developer: fix now · later · as-is}
+    Dev --> Fix
+    Fix -->|every finding not fixed, with its reason| Rep([validation.md in the change folder])
 ```
 
 ### Retro
@@ -152,7 +147,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/session-outline.md](shared/session-outline.md) | What each line of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
-| [shared/finding-sorts.md](shared/finding-sorts.md) | The four sorts a review or validation finding gets, and what counts as already accepted |
+| [shared/finding-sorts.md](shared/finding-sorts.md) | The four sorts a review or validation finding gets, what counts as already accepted, and how to act on them without asking |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -175,7 +170,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each checked against the session record with its root cause found — no fixes |
-| [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
+| [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk from every validated change on the branch |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
 | [py-debug](skills/py-debug/SKILL.md) | Python debugging |

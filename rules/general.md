@@ -12,7 +12,7 @@ This section takes precedence over Claude Code's built-in "When you have enough 
 - **Blocked commands.** When the sandbox blocks a command:
   1. If it changes Claude's own setup (its settings, skills, commands, hooks or agents, wherever they live) or reads secrets the user has blocked (such as the keychain), give the user the exact command, why you can't run it, and what it does — those blocks are deliberate.
   2. Otherwise, if only a website blocks it, re-run it with that site named for the one run (auto mode) — that opens one site, once.
-  3. Otherwise, if any other sandbox restriction blocks it, or it is still blocked after step 2, first say what the sandbox blocked and why the command needs it, then add that one exact command to `sandbox.excludedCommands` in the project's `.claude/settings.local.json` and run it as the session-start notice on excluded commands says. The approval prompt for that edit is the user's approval. If the edit is refused or the command is still blocked, say what stays blocked and stop.
+  3. Otherwise, if any other sandbox restriction blocks it, or it is still blocked after step 2, end your turn with a message saying what the sandbox blocked, why the command needs it, and asking whether to add that one exact command to `sandbox.excludedCommands` in the project's `.claude/settings.local.json`. Only after the user agrees, add it and run the command as the session-start notice on excluded commands says. If the user declines, the edit is refused, or the command is still blocked, say what stays blocked and stop.
 
 ## Record Requests Unambiguously
 

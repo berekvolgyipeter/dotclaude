@@ -87,11 +87,7 @@ Review at most twice, so the review cannot loop.
 
 1. **Stage.** Once lint and tests pass, stage everything: `git -C <root> add -A`. The review's fixes then stay unstaged until item 6, so item 5 can review them alone.
 2. **Review.** Invoke the `review-changes` skill with the repo's root — it reviews all uncommitted work against the last commit — and wait for its findings; it runs in the background.
-3. **Sort and decide.** Judge each finding against the goal, the plan, the design and the conversation, and decide alone — don't ask the user. Sort each one as `~/.claude/shared/finding-sorts.md` defines the sorts:
-   - **actionable** — fix it with the smallest fix that removes the problem;
-   - **misread**, **trade-off** and **noise** — no change.
-
-   Skip an actionable fix that adds more complexity than the harm it removes. Record each finding you don't fix with its sort and a one-line reason. A fix that would change the goal, an agreed interface, a Key Decision or the scope is a large mismatch: stop and ask, as in step 4.
+3. **Sort and decide.** Judge each finding against the goal, the plan, the design and the conversation, sort it as `~/.claude/shared/finding-sorts.md` defines the sorts, and decide alone as its Deciding Alone section says — don't ask the user. A fix that would change the goal, an agreed interface, a Key Decision or the scope is a large mismatch: stop and ask, as in step 4.
 4. **Recheck.** Rerun Test and Lint (step 5).
 5. **Review the fixes** — only when item 3 fixed something. Invoke `review-changes` with `<root> unstaged`, sort and decide as in item 3, and rerun Test and Lint (step 5) after any fix; don't review again.
 6. **Stage the fixes:** `git -C <root> add -A`.
