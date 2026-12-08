@@ -74,15 +74,12 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Due([SessionStart reminder]) -->|full| Retro[retro]
-    Task([developer]) -->|task at hand · session · change folder| Retro
-    Retro -->|human and harness views · signal counts| Helpers[human helper · harness helper]
-    Helpers -->|findings| Record[claims checked against the session record]
-    Record --> Check[history, then root cause and owner · saved instructions searched]
-    Check -->|every high problem, one at a time| Agree{developer: confirm · correct · reject}
-    Agree -->|agreed and rejected problems| Report([report in ~/.claude/retros])
-    Report -.->|whenever the developer wants| Design[design-change on the whole report]
-    Learn([/learn]) -->|background| Edits([uncommitted edits · unapplied learnings])
+    Start([reminder or developer]) --> Retro[retro]
+    Retro --> Helpers[human and harness helpers]
+    Helpers -->|findings| Check[checked against the session record, root cause found]
+    Check -->|high problems, one at a time| Agree{developer: confirm · correct · reject}
+    Agree --> Report([report in ~/.claude/retros])
+    Report -.->|when the developer wants| Design[design-change]
 ```
 
 ## Runtime Flow
