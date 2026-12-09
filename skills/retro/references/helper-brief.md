@@ -28,8 +28,8 @@ multiplies the cost of this review.
 
 ## What to Report
 
-Your findings go to a design session that decides the fixes, so report problems and their causes only, never a fix.
-Reply with one section per check, headed by the check's name. Report each finding as:
+Report problems and their causes only, never a fix. Reply with one section per check, headed by the check's name.
+Report each finding as:
 
 - **Their words** — for feedback only: the developer's own short phrases, quoted exactly, a few words each. Quote only
   words the developer typed in their feedback and questions: never a whole message, never text they pasted in (logs,

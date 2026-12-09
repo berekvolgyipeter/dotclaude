@@ -18,7 +18,7 @@ Rules without `paths:` frontmatter are already loaded, and rules with `paths:` l
 Each change gets one folder, even when it spans several repos. Put it in the plans location:
 
 - **Working inside a repo or worktree the change touches** → its `.claude/plans/`.
-- **Working from somewhere else** (a folder holding several repos, a home or notes folder) → wherever this workspace already keeps plans: a folder the conversation names, or one its `CLAUDE.md` or existing layout points to. If nothing points anywhere, ask once.
+- **Working from somewhere else** (a folder holding several repos, a home or notes folder) → wherever this workspace already keeps plans: a folder the conversation names, or one the project's instructions (`~/.claude/shared/project-instructions.md` says where they live) or its existing layout points to. If nothing points anywhere, ask once.
 
 Name the folder with a zero-padded sequential number followed by a kebab-case slug of the goal, so changes sort in creation order — e.g. `01-add-oauth-login/`, then `02-messaging/`. The number is the highest existing `NN-` prefix in the plans location, files and folders alike, plus one, or `01` when there is none. List the plans location again right before creating the folder, not from an earlier listing: another session may have added one since. The Write tool creates the folders.
 

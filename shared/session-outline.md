@@ -26,6 +26,16 @@ A line indented by four spaces continues the line above it: a message, reply or 
 Any line or reason cut for length ends in `… [<n> more chars]`. What the cut hides is unknown: a cause
 it may hide counts as not apparent.
 
+### Views
+
+An outline holds one of three views of the session:
+
+- `full` — every line.
+- `human` — the main session's `HUMAN`, `CLAUDE`, `INTERRUPTED` and `REJECTED by human` lines, and the `TOOL` line of
+  each Skill, Agent, Edit, Write or NotebookEdit call, without whether it failed or how it was approved; other tool
+  calls and the subagents are left out.
+- `harness` — every line but `CLAUDE`, the subagents included.
+
 ### Whose words
 
 Only two kinds of text are the developer's own words: a `HUMAN` line, and the `reason:` under a `REJECTED by human`

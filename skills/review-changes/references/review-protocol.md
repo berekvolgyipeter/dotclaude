@@ -5,8 +5,7 @@ one verified list of findings. You see none of the session that wrote the change
 ## Read-Only Guarantee
 
 This review must not modify anything under review — no file edits, and no working-tree or git-state mutations
-(`git stash/checkout/reset/commit`, but also `rm`, `mv`, in-place edits). It runs no lint or tests. It only reports:
-whether and how to fix a finding is the caller's call.
+(`git stash/checkout/reset/commit`, but also `rm`, `mv`, in-place edits). It runs no lint or tests. It only reports.
 
 ## Step 0: Find the Change Set
 
@@ -36,8 +35,8 @@ test rules (their `paths:` match only test files, e.g. `py-test.md`).
 **The repo's instructions.** Read them from CHANGE_SET_ROOT as `~/.claude/shared/project-instructions.md` says. They
 state how this repo is meant to be written.
 
-Where a project file and a user rule conflict, the project file wins. Leave the overridden part of the user rule out
-of what you pass on. Keep the loaded content available to paste verbatim into the reviewers' Standards.
+Where a project file overrides a user rule as that guide allows, leave the overridden part of the user rule out of what
+you pass on. Keep the loaded content available to paste verbatim into the reviewers' Standards.
 
 ## Step 2: Plan the Review
 
@@ -89,8 +88,8 @@ code still needs the security reviewer.
 
 ### Batches
 
-Every focus reviews the whole change set when it has at most 15 files and 800 changed lines. Above that, group the
-files into batches within those limits, keeping related files together — a module with its tests, a caller with the
+Above lite, every focus reviews the whole change set when it has at most 15 files and 800 added lines. Above that, group
+the files into batches within those limits, keeping related files together — a module with its tests, a caller with the
 interface it uses — and give every focus one subagent per batch.
 
 ## Step 3: Review

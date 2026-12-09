@@ -39,6 +39,7 @@ CONVERSATION_ATTACHMENTS = (
     "already_read_file",
     "directory",
 )
+# Left out of the instructions output: they hold the user's email and organization id.
 PERSONAL_ATTACHMENTS = ("session_context", "credential_org")
 INTERRUPTION_PREFIX = "[Request interrupted by user"
 HUMAN_ORIGIN = "human"

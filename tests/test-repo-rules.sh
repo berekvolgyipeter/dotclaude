@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
 # entry is named in README.md, every linked entry is installed in ~/.claude/, each design smell is defined in one file,
-# the commit message rules are defined in one file, and so are the per-repo change-folder file names and the rule for
-# deciding alone on sorted findings.
+# the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
+# deciding alone on sorted findings, the project-instruction folders, the default-branch lookup and the rule for when
+# a project's instructions win.
 
 set -uo pipefail
 
@@ -76,17 +77,22 @@ per_repo_names="$(git -C "$REPO_DIR" grep --untracked -lE '[a-z]+-<repo>\.md' --
 grep -qE '[a-z]+-<repo>\.md' "$REPO_DIR/$layout_home" || per_repo_names+=" $layout_home no longer spells them out"
 check "per-repo change-folder file names are spelled out only in $layout_home" "${per_repo_names//$'\n'/ }"
 
-# A file that names the skip condition holds the rule for deciding alone on sorted findings. The brackets keep this
-# file from matching itself.
-deciding_home="shared/finding-sorts.md"
-deciding_phrase='harm it remove[s]'
-deciding_rule=""
-grep -qi "$deciding_phrase" "$REPO_DIR/$deciding_home" || deciding_rule+="$deciding_home no longer holds the rule; "
-files="$(git -C "$REPO_DIR" grep --untracked -liE "$deciding_phrase" -- . ":!$deciding_home" ':!.claude/plans' \
-  ':!retros')"
-[ $? -le 1 ] || files="git grep failed"
-[ -z "$files" ] || deciding_rule+="${files//$'\n'/ }"
-check "the rule for deciding alone on findings is defined only in $deciding_home" "$deciding_rule"
+# single_home <name> <home> <phrase> [excluded path] — only the home names the phrase, and it still does. The brackets
+# in each phrase keep this file from matching itself.
+single_home() {
+  local problems="" files
+  grep -qiE "$3" "$REPO_DIR/$2" || problems+="$2 no longer holds it; "
+  files="$(git -C "$REPO_DIR" grep --untracked -liE "$3" -- . ":!$2" ':!.claude/plans' ':!retros' ${4:+":!$4"})"
+  [ $? -le 1 ] || files="git grep failed"
+  problems+="${files//$'\n'/ }"
+  check "$1 is defined only in $2" "$problems"
+}
+# A file that names the skip condition holds the rule for deciding alone on sorted findings.
+single_home "the rule for deciding alone on findings" shared/finding-sorts.md 'harm it remove[s]'
+single_home "where project instructions live" shared/project-instructions.md '\.agent[s]/' \
+  skills/plugin-browser/references/catalog.json
+single_home "the default-branch lookup" shared/change-set.md 'refs/remotes/origin/HEA[D]'
+single_home "when a project's instructions win" shared/project-instructions.md '(^|[^[:alpha:]])file win[s]'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

@@ -18,7 +18,7 @@ START="(^|[${NL}|;&(){}\`])"
 # the options that take a value given with it (`xargs -n 1`, `env -u HOME`).
 PREFIX="[[:space:]]*((if|then|else|elif|do|while|until|!|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*|(env|xargs)\
 ([[:space:]]+(-[nILPsEdJRuCS][[:space:]]+[^[:space:]]+|-[^[:space:]]+))*)[[:space:]]+)*"
-END="([[:space:]]|[;&|)}]|$)"
+END="([[:space:]]|[;&|)}<>\`]|$)"
 # Anything that makes a call more than one plain command.
 COMPOUND="[${NL}|;&<>()\`]"
 

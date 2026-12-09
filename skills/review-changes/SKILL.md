@@ -22,5 +22,4 @@ Then say the review is running and stop; continue with whatever the user asks me
 
 When the review arrives, relay it as is — the findings in the shape
 `~/.claude/skills/review-changes/references/finding.md` defines, a list of candidates, no changes, a request to name
-the base branch, or a passed review. Whether to fix a finding is the calling workflow's call, or the developer's when
-they asked for the review themselves.
+the base branch, or a passed review.

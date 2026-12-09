@@ -143,8 +143,8 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
 | [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
-| [shared/session-outline.md](shared/session-outline.md) | What each line of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
-| [shared/finding-sorts.md](shared/finding-sorts.md) | The four sorts a review or validation finding gets, what counts as already accepted, and how to act on them without asking |
+| [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
+| [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -166,7 +166,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
-| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, feedback first, each checked against the session record with its root cause found — no fixes |
+| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk from every validated change on the branch |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
@@ -192,7 +192,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | Agent | Description |
 |-------|-------------|
 | [review-correctness](agents/review/review-correctness.md) | Logic, edge cases, silent failures and broken interfaces in a change set, dispatched by review-changes |
-| [review-standards](agents/review/review-standards.md) | The user's coding rules, the repo's own instructions, fit with what exists, simplicity, design smells and code smells in a change set, dispatched by review-changes |
+| [review-standards](agents/review/review-standards.md) | Coding rules, the repo's instructions and design in a change set, dispatched by review-changes |
 | [review-security](agents/review/review-security.md) | Security issues in a change set that touches a security surface, dispatched by review-changes |
 | [review-tests](agents/review/review-tests.md) | Missing and weak tests in a change set, dispatched by review-changes |
 
@@ -202,7 +202,7 @@ Event-driven shell scripts registered in `settings.json`.
 
 | Hook | Event | Description |
 |------|-------|-------------|
-| [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Lists the session's `sandbox.excludedCommands` entries and how to call them so they run unsandboxed — alone in their Bash call — and denies Bash calls that mix one with anything else |
+| [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
 | [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
 
@@ -220,8 +220,8 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
 | [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none`, for the Stop hook and the engineering skills |
-| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines, friction counts, the files edited in the current turn and the instructions their agents were given, for `retro`, `learn` and the Stop hook |
-| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines, friction signals, edited files and the instructions put in front of the agent, for `sessions.py` |
+| [sessions.py](scripts/sessions.py) | Reads past session transcripts for `retro`, `learn` and the Stop hook |
+| [transcript.py](scripts/transcript.py) | Reads one session transcript, for `sessions.py` |
 
 ### [settings.json](settings.json)
 
@@ -320,7 +320,7 @@ uv sync
 ```
 
 `make lint` fails on any line longer than 120 characters in tracked or untracked (non-ignored) `.sh` and `.py` files.
-It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, each design smell is defined in one file, and commit message rules are defined in one file.
+It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, and each rule with one home is defined only there.
 
 ### Conventions
 

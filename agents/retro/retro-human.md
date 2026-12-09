@@ -10,10 +10,7 @@ Read `~/.claude/skills/retro/references/helper-brief.md` first and follow it: it
 the outlines and what to report.
 
 You read the **human view**: how the agent's environment — its instructions, skills, output style and the project's
-docs — made the developer's work harder, as the developer experienced it. Each outline lists the developer's messages,
-the agent's replies (with their length), the developer's interruptions, the actions they refused with the reason they
-typed, the skills and agents the agent started and the file writes and edits it attempted, with times; other tool
-calls are left out.
+docs — made the developer's work harder, as the developer experienced it.
 
 Run these checks over every outline.
 

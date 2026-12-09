@@ -78,13 +78,11 @@ Placeholders — replace each with its value or text:
 >
 > 1. Pick up to three scenarios that show the goal is reached, most important first; prefer the paths a user takes
 >    over edge cases, which the tests already cover.
-> 2. Record `git -C {{ROOT}} status --porcelain` before the first run.
-> 3. Run each scenario. Invoke the `run` skill through the Skill tool to launch the real app when there is one.
+> 2. Run each scenario. Invoke the `run` skill through the Skill tool to launch the real app when there is one.
 >    Otherwise take the closest real run: the command line, or a short script that calls the module's interface the
 >    way a caller would. Write scripts and output to a temporary directory outside the repo. When a run must write
 >    inside the repo, copy the repo to a temporary directory and run there. Never stash, reset, check out or delete
 >    in `{{ROOT}}`: its uncommitted work is the developer's.
-> 4. Record `git -C {{ROOT}} status --porcelain` again. If it differs, name the files that changed.
 >
 > Each scenario ends in one state:
 >
@@ -112,7 +110,6 @@ Placeholders — replace each with its value or text:
 > **Output:** <the lines that show the result, trimmed>
 > ```
 >
-> Then the working tree line: "Working tree unchanged", or the files that changed. Then each Fail as a finding — the
-> scenario blocks always come first, even when every scenario passed.
+> Then each Fail as a finding — the scenario blocks always come first, even when every scenario passed.
 >
 > <reply rule>

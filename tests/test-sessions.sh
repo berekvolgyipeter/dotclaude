@@ -492,6 +492,17 @@ is_ok=0
 [ "$STATUS" -ne 0 ] && [[ "$ERR" == *"missing"* ]] && is_ok=1
 report "an unknown session id exits non-zero with a reason" "$is_ok"
 
+for command in outline signals turn-edits instructions; do
+  new_case
+  case "$command" in
+    outline | instructions) run "$command" --out "$WORK/out" "$WORK/missing.jsonl" ;;
+    *) run "$command" "$WORK/missing.jsonl" ;;
+  esac
+  is_ok=0
+  [ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"missing.jsonl"* ]] && [[ "$ERR" != *$'\n'* ]] && is_ok=1
+  report "$command on a missing transcript exits non-zero with a one-line reason" "$is_ok"
+done
+
 new_case
 CWD=/repo BRANCH=feature TS=2026-11-10T09:00:00Z; session p1 in-repo
 human "work here"

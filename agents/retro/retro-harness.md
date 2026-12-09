@@ -11,11 +11,8 @@ Read `~/.claude/skills/retro/references/helper-brief.md` first and follow it: it
 the outlines and what to report.
 
 You read the **harness view**: how the agent's environment — its instructions, skills, checks, settings and the
-project's docs — made the developer's work harder. Each outline lists the developer's messages, the agent's tool
-calls, failures, permission decisions, denials, the actions the developer refused, sandbox violations and the
-developer's interruptions, and its subagent sessions with the same, with times; the agent's replies are left out. Use
-`find -L` only to locate the definition files the Procedure check reads: `-L` follows the linked folders under
-`~/.claude`, which a plain `find` skips without a word.
+project's docs — made the developer's work harder. Use `find -L` only to locate the definition files the Procedure
+check reads: `-L` follows the linked folders under `~/.claude`, which a plain `find` skips without a word.
 
 Run these checks over every outline.
 

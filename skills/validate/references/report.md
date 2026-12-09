@@ -24,8 +24,6 @@ One block per scenario, as the run check reported it:
 **Ran:** <command or steps, secrets and personal data `<redacted>`>
 **Output:** <trimmed output, secrets and personal data `<redacted>`>
 
-**Working tree:** <unchanged | the files the runs changed>
-
 ## Risk
 
 - **Reversible?** <reversible by reverting the commit | one-way, because …>

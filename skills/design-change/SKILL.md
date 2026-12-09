@@ -131,7 +131,9 @@ looping: the design may be too big for one change and want splitting, or a trade
 When the user asks, or before calling the design done: hand the design doc to an **independent subagent** with the
 repo paths and ask it to check first whether the design reaches its stated goal, then fact-check every claim about
 today's behaviour and every premise of each proposal, with `file:line` evidence, adversarially ("assume the author
-is overconfident; do not validate"). Give it the design, its
+is overconfident; do not validate"). A claim about what happens when something runs — what a setting, permission
+or code path actually allows or does — is proven by running a harmless version of it, not by reading it; one that
+cannot be run safely is unproven. Give it the design, its
 constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
 missed.
 

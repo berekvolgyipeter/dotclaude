@@ -6,9 +6,7 @@ Usage:
   sessions.py find --session ID | --root DIR --branch NAME | --folder DIR | --since ISO_TIME
       one "<id>\t<start time>\t<start folder>\t<transcript>" line per session, oldest first
   sessions.py outline --out DIR [--view full|human|harness] TRANSCRIPT...
-      one "<outline path>\t<size in bytes>" line per transcript; human keeps the main session's messages, replies,
-      interruptions, refused actions with their reasons, skill and agent calls and file edits; harness keeps
-      everything but the replies
+      one "<outline path>\t<size in bytes>" line per transcript, in the view shared/session-outline.md describes
   sessions.py signals TRANSCRIPT...
       a tab-separated header, one row per session (its subagents included), then total and average rows
   sessions.py turn-edits TRANSCRIPT
@@ -66,10 +64,6 @@ class SubagentNotFoundError(SessionReaderError):
 
 
 class NoInstructionsError(SessionReaderError):
-    pass
-
-
-class TranscriptUnreadableError(SessionReaderError):
     pass
 
 
@@ -220,11 +214,7 @@ def print_signals(transcripts: list[Path]) -> None:
 
 
 def print_turn_edits(transcript: Path) -> None:
-    try:
-        entries = read_entries(transcript)
-    except OSError as error:
-        raise TranscriptUnreadableError(f"cannot read transcript {transcript}: {error.strerror}") from error
-    for path in turn_edited_paths(entries):
+    for path in turn_edited_paths(read_entries(transcript)):
         print(path)
 
 
@@ -300,7 +290,7 @@ def print_sessions(sessions: list[Session]) -> None:
 
 
 def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Find session transcripts and write outlines of them.")
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     find_parser = commands.add_parser("find")
     scope = find_parser.add_mutually_exclusive_group(required=True)
@@ -354,6 +344,10 @@ def main() -> int:
             print_signals(arguments.transcripts)
     except SessionReaderError as error:
         print(f"sessions.py: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        where = f" {error.filename}:" if error.filename else ""
+        print(f"sessions.py:{where} {error.strerror or error}", file=sys.stderr)
         return 1
     return 0
 

@@ -47,8 +47,7 @@ times; keep the clearest wording and the highest severity. Then sort each findin
 `~/.claude/shared/finding-sorts.md` defines the sorts, noting for a misread whether the plan or design invited it,
 and decide on each alone as its Deciding Alone section says — don't ask the developer. Keep every finding you don't fix
 with its sort and a one-line reason for the report: you are sorting the work of the session that wrote the change, so
-a drop the developer cannot see is where its bias slips back in. Files the runs changed in the working tree are an
-actionable finding: undo them.
+a drop the developer cannot see is where its bias slips back in.
 
 Ask only about findings whose fix would change the goal, an agreed interface, a key decision or the scope: show them
 in one message before the fix round, in the shape `~/.claude/skills/review-changes/references/finding.md` defines,
@@ -69,18 +68,20 @@ One round, with no retry; when nothing is to be fixed, run only its review step:
    you make it, as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan — after
    its closing `Complete` entry, under a `Validation` entry — otherwise in the report. Leave the fixes unstaged.
 2. **Test.** Run the lint and test commands `bash ~/.claude/scripts/check-commands.sh <root>` prints; for a target it
-   prints as `none`, run the project's documented command.
+   prints as `none`, run the project's documented command. A fix whose lint or tests fail is undone — its own edit
+   reversed, never the file restored through git — and goes to Deferred as `deferred, fix failed: <what is still
+   wrong>`. A failure in code no fix touched was there before the fixes: report it in Findings as `not fixed:
+   <failure>, there before the fixes`, and undo nothing for it.
 3. **Recheck.** Rerun once each check that raised a fixed finding, with the same prompt; the run check also gets its
    first-run scenario blocks, with the instruction to run those scenarios again, failed ones first, so the fix is
    proven on the scenario that failed. Evidence keeps each scenario's latest result. A fixed finding that comes back
-   goes to Deferred as `deferred, fix failed: <what is still wrong>`.
+   is undone as in item 2 and goes to Deferred as `deferred, fix failed: <what is still wrong>`.
 4. **Review the unstaged work.** Invoke the `review-changes` skill with `<root> unstaged`: it covers the unstaged
    fixes, or the whole change when it was never staged. When it reports no changes, there is nothing to review.
 
 Sort and decide on the new findings the recheck and the review raise as in step 3, without asking: one whose fix would
 change what was agreed goes to Deferred as `deferred, needs agreement: <what it would change>`. Follow each fix with
-Test only — no further recheck or review. A fix whose Test fails is
-undone and goes to Deferred as `deferred, fix failed: <what is still wrong>`.
+Test only — no further recheck or review.
 
 ## 5. Report
 

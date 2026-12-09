@@ -11,6 +11,8 @@ sync-if-due syncs only when the last full sync is older than the catalog or than
 SYNC_MAX_AGE_DAYS, then prints one "<github>\t<clone folder>" line per repo.
 """
 
+from __future__ import annotations
+
 import json
 import re
 import subprocess

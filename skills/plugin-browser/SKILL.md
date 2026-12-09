@@ -21,7 +21,8 @@ The catalog at `~/.claude/skills/plugin-browser/references/catalog.json` lists e
 
 ## Check the clones
 
-Before searching, run this; it syncs the clones only when a sync is due, then prints one `<github>\t<clone folder>` line per repo:
+Before searching, run this; it syncs the clones only when a sync is due, printing progress lines while it does, then
+prints one `<github>\t<clone folder>` line per repo:
 
 ```sh
 python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py sync-if-due ~/.claude/skills/plugin-browser

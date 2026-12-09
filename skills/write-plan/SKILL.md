@@ -34,7 +34,7 @@ Whatever the input, name its goal — what the user wants to be true once the wo
 
 - Read `~/.claude/shared/planning-context.md` and follow its Glossary and ADRs and Rules sections.
 - Explore the area the change targets: similar features and patterns, the modules you'll build or modify, the conventions to follow, and the test patterns already in use.
-- With a design, re-check against the code every evidence fact the plan will rely on. The evidence is written mid-design; leave out any fact a later decision overtook.
+- With a design, re-check against the code every evidence fact the plan will rely on. The evidence is written mid-design; leave out any fact a later decision overtook. Re-prove a fact about what happens when something runs — what a setting, permission or code path actually allows or does — by running a harmless version of it, not by reading it; one that cannot be run safely is unproven.
 - When the change involves an external library or unfamiliar API, use WebSearch and Context7 for documentation, examples and pitfalls, and note the URLs. Skip this for changes confined to existing internal code.
 - Note what research cannot answer — e.g. which pattern to mirror, or product intent — for the Step 3 check-in rather than asking now.
 

@@ -204,7 +204,7 @@
       "Bash(brew services *)",
       "Bash(ssh *)",
       "Bash(scp *)",
-      "Bash(rsync *)",
+      "Bash(rsync *:*)",
       "Bash(launchctl *)",
       "Bash(defaults write *)",
       "Bash(defaults delete *)",
