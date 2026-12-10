@@ -128,4 +128,5 @@ addresses — proven by a test.
 - Name a file or folder only when it is among the changed or untracked files, or `git -C <root> ls-files -- <path>`
   prints at least one path (drop a `:line` suffix first). An error or no output means it is not part of the PR. This
   covers text taken from the report too: leave out only the path and the words that only lead into it
-  ("as sketched in"), and keep the rest of the text
+  ("as sketched in"), and keep the rest of the text. Leave out, too, any mention of a file or folder that is not
+  part of the PR, by name or in words ("the git-ignored plans folder"), and of what happened to it
