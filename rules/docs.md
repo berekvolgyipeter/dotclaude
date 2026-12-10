@@ -24,4 +24,9 @@ Documentation should be **timeless and high-level**, focusing on architecture an
    - **Exception**: Plan documents — volatile details ARE allowed because these are point-in-time artifacts, not living documentation
    - **Rationale**: These change frequently, breaking documentation accuracy
 
+3. **Current State Only** - When what a document describes changes, rewrite it to how things are now; never append the story of the change. Record status only at the scale of the work: a large task does not list its trivial steps
+   - ✅ GOOD: "Exports run nightly"
+   - ❌ BAD: "Exports used to run hourly; this was changed, and they now run nightly"
+   - **Exception**: Records kept as history (changelogs, ADRs, a plan's Execution Record) — appending what changed IS their purpose
+
 **Remember**: Outdated documentation is worse than no documentation. Keep docs high-level, architectural, and resistant to code changes.

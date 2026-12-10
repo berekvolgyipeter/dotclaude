@@ -8,6 +8,12 @@ tools:
   - "Bash(git -C * show *)"
   - "Bash(grep *)"
   - "Bash(find *)"
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/review-read-only.sh"
 ---
 
 Read `~/.claude/skills/review-changes/references/reviewer-brief.md` first and follow it: it says what you receive,

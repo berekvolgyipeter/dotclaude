@@ -8,6 +8,7 @@
 set -uo pipefail
 
 READER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/sessions.py"
+FORMAT_DOC="$(dirname "$READER")/../shared/session-outline.md"
 FAILS=0
 
 # --- fixture helpers ---
@@ -66,6 +67,40 @@ result() {
     --arg id "$1" --argjson error "$2" --arg text "$3" --argjson decision "$decision"
 }
 
+# denied_result <id> <denial kind> <text> [<permission source> <decision>] — an error result the harness refused
+denied_result() {
+  local decision='{}'
+  [ $# -ge 5 ] && decision="$(jq -cn --arg s "$4" --arg d "$5" '{permissionDecision: {source: $s, decision: $d}}')"
+  put '{type: "user", toolDenialKind: $kind, message: {role: "user", content: [
+    {type: "tool_result", tool_use_id: $id, is_error: true, content: $text}]}} + $decision' \
+    --arg id "$1" --arg kind "$2" --arg text "$3" --argjson decision "$decision"
+}
+
+# attachment <type> [<rendered text>] — with a text, Claude Code put it in front of the agent
+attachment() {
+  local rendered='null'
+  [ $# -ge 2 ] && rendered="$(jq -cn --arg t "$2" '[{content: $t}]')"
+  put '{type: "attachment", attachment: {type: $type}, rendered: $rendered}' \
+    --arg type "$1" --argjson rendered "$rendered"
+}
+
+# snapshot <system prompt part>... — the built-in instructions as Claude Code saved them, in parts
+snapshot() {
+  put '{type: "attachment", attachment: {type: "prompt_snapshot", systemPrompt: $parts}}' \
+    --argjson parts "$(jq -cn '$ARGS.positional' --args "$@")"
+}
+
+# request_shape <tool name> <tool description> — a request listing one tool
+request_shape() {
+  put '{type: "api-request-shape", shape: {system: [], tools: [{name: $name, description: $description,
+    input_schema: {type: "object", properties: {file_path: {type: "string", description: "the file to read"}}}}]}}' \
+    --arg name "$1" --arg description "$2"
+}
+
+REJECTION_TEXT="The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file \
+edit, the new_string was NOT written to the file)."
+REASON_MARKER="The user provided the following reason for the rejection:"
+
 # run <reader args...> — sets OUT, ERR and STATUS
 run() {
   OUT="$(HOME="$WORK/home" python3 "$READER" "$@" 2>"$WORK/err")"
@@ -102,6 +137,26 @@ expect_outline() {
   report "$name" "$is_ok"
 }
 
+# expect_instructions <name> [<file> | +text | -text]... — each named file in $WORK/out was written and printed with its
+# size; each +text is in the file named last before it, each -text in no file written
+expect_instructions() {
+  local name="$1" item file="" is_ok=1
+  shift
+  [ "$STATUS" = 0 ] || is_ok=0
+  for item in "$@"; do
+    case "$item" in
+      +*) grep -qF -- "${item#+}" "$file" 2>/dev/null || is_ok=0 ;;
+      -*) ! cat "$WORK/out/"*.md 2>/dev/null | grep -qF -- "${item#-}" || is_ok=0 ;;
+      *)
+        file="$WORK/out/$item"
+        grep -qxF -- "$file"$'\t'"$([ -f "$file" ] && wc -c <"$file" | tr -d ' ')" <<<"$OUT" || is_ok=0
+        ;;
+    esac
+  done
+  [ "$is_ok" = 0 ] && for file in "$WORK/out/"*.md; do [ -f "$file" ] && sed "s#^#       | ${file##*/}: #" "$file"; done
+  report "$name" "$is_ok"
+}
+
 # expect_ids <name> <ids...> — find printed exactly these session ids, in this order
 expect_ids() {
   local name="$1"
@@ -126,6 +181,8 @@ every_kind_session() {
   result w1 false "written" config accept
   tool b1 Bash '{"command": "make test"}'
   result b1 true "Exit code 2: 3 tests failed" user_temporary accept
+  tool x1 Bash '{"command": "rm -rf build"}'
+  denied_result x1 permission-rule "$REJECTION_TEXT $REASON_MARKER only delete build/tmp" user_reject reject
   tool b2 Bash '{"command": "curl example.com"}'
   put '{type: "user", toolDenialKind: "permission-rule", sandboxViolations: [{kind: "network", host: "blocked.test"}],
     message: {role: "user", content: [{type: "tool_result", tool_use_id: "b2", is_error: true, content: "Denied"}]}}'
@@ -144,7 +201,7 @@ run outline --out "$WORK/out" --view human "$PROJECTS/p1/s1.jsonl"
 expect_outline "the human view keeps messages, replies, interruptions, skill and agent calls and file edits only" \
   "$WORK/out/s1.md" "+HUMAN: review my change" "+Starting the review." "+INTERRUPTED by human" \
   "+Skill: review-changes" "+Agent: review-correctness" "+Edit: /repo/main.py" "+Write: /repo/notes.md" \
-  "-Bash: make test" \
+  "+REJECTED by human: Bash: rm -rf build" "+reason: only delete build/tmp" "-Bash: make test" \
   "-3 tests failed" "-user_temporary" \
   "-DENIED" "-SANDBOX" "-Subagent g1" "-Subagent prose" "-Grep: TODO"
 
@@ -170,14 +227,60 @@ for view in human harness; do
 done
 report "every view line appears verbatim and in order in the full outline" "$is_ok"
 
-# denied_result <id> <denial kind> <text> [<permission source> <decision>] — an error result the harness refused
-denied_result() {
-  local decision='{}'
-  [ $# -ge 5 ] && decision="$(jq -cn --arg s "$4" --arg d "$5" '{permissionDecision: {source: $s, decision: $d}}')"
-  put '{type: "user", toolDenialKind: $kind, message: {role: "user", content: [
-    {type: "tool_result", tool_use_id: $id, is_error: true, content: $text}]}} + $decision' \
-    --arg id "$1" --arg kind "$2" --arg text "$3" --argjson decision "$decision"
-}
+new_case
+every_kind_session
+run outline --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+# Each line kind is the outline line's first word after its time, a Subagent heading, or the reason under a refusal.
+kinds="$(sed -nE 's/^ *\[[0-9:]{5}\] ([A-Z]+).*/\1/p; s/^(## Subagent) .*/\1/p; s/^ *(reason:) .*/\1/p' \
+  "$WORK/out/s1.md" | sort -u)"
+unnamed=""
+while IFS= read -r kind; do
+  grep -qF -- "\`$kind" "$FORMAT_DOC" || unnamed+="$kind "
+done <<<"$kinds"
+is_ok=0
+[ "$STATUS" = 0 ] && [ "$(wc -l <<<"$kinds")" -ge 11 ] && [ -z "$unnamed" ] && is_ok=1
+[ -z "$unnamed" ] || echo "       not in $FORMAT_DOC: $unnamed"
+report "the outline-format doc names every kind of outline line" "$is_ok"
+
+LONG_REASON="too broad: only delete build/tmp, since build/cache holds the vendored wheels that take twenty minutes \
+to rebuild from source on this machine, and the release script reads build/manifest.json, which must survive between \
+runs, so wiping the whole folder breaks the next release and costs me an afternoon of rebuilding everything again"
+
+new_case
+session p1 s1
+human "clean up"
+tool u1 Bash '{"command": "rm -rf build"}'
+denied_result u1 permission-rule "$REJECTION_TEXT $REASON_MARKER $LONG_REASON" user_reject reject
+is_ok=1
+for view in full human harness; do
+  run outline --out "$WORK/$view" --view "$view" "$PROJECTS/p1/s1.jsonl"
+  grep -qxF "[10:00] REJECTED by human: Bash: rm -rf build" "$WORK/$view/s1.md" || is_ok=0
+  grep -qxF "    reason: $LONG_REASON" "$WORK/$view/s1.md" || is_ok=0
+  ! grep -qF "FAILED" "$WORK/$view/s1.md" || is_ok=0
+  [ "$is_ok" = 1 ] || sed 's/^/       | /' "$WORK/$view/s1.md"
+done
+report "a refusal with a typed reason is one REJECTED line with the whole reason under it, in every view" "$is_ok"
+
+new_case
+session p1 s1
+human "clean up"
+tool u1 Bash '{"command": "rm -rf build"}'
+denied_result u1 permission-rule "$REJECTION_TEXT" user_reject reject
+tool u2 Edit '{"file_path": "/repo/main.py"}'
+denied_result u2 user-rejected "$REJECTION_TEXT"
+run outline --out "$WORK/out" --view human "$PROJECTS/p1/s1.jsonl"
+expect_outline "a refusal without a reason, by prompt or by denial, shows the REJECTED line alone" \
+  "$WORK/out/s1.md" "+REJECTED by human: Bash: rm -rf build" "+REJECTED by human: Edit: /repo/main.py" \
+  "-reason:" "-FAILED"
+
+new_case
+session p1 s1
+human "run it"
+tool f1 Bash '{"command": "cat notes.txt"}'
+result f1 true "Exit code 1: $REJECTION_TEXT $REASON_MARKER quoted from a file" config accept
+run outline --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_outline "a failed result that quotes the rejection wording stays a FAILED line" \
+  "$WORK/out/s1.md" "+FAILED Bash: cat notes.txt" "-REJECTED" "-reason:"
 
 new_case
 session p1 s1
@@ -226,7 +329,7 @@ put '{type: "user", toolDenialKind: "permission-rule",
 run outline --out "$WORK/out" --view harness "$PROJECTS/p1/s1.jsonl"
 expect_outline "a decision a saved rule settled is not shown as the human's answer" \
   "$WORK/out/s1.md" "+Skill: review-changes" "+PERMISSION rule reject: Bash: git push --force" \
-  "-user_permanent" "-user_reject"
+  "-user_permanent" "-user_reject" "-REJECTED"
 
 new_case
 every_kind_session
@@ -237,7 +340,7 @@ tool h1 Bash '{"command": "git push origin main"}'
 denied_result h1 permission-rule "PreToolUse:Bash hook error: BLOCKED" hook reject
 run signals "$PROJECTS/p1/s1.jsonl" "$PROJECTS/p1/s2.jsonl"
 expected="$(printf '%s\n' "session	prompts	denials	hook_rejections	failures	sandbox_blocks	interrupts" \
-  "s1	1	0	0	2	1	1" "s2	0	0	1	0	0	0" "total	1	0	1	2	1	1" "average	0.5	0.0	0.5	1.0	0.5	0.5")"
+  "s1	2	0	0	2	1	1" "s2	0	0	1	0	0	0" "total	2	0	1	2	1	1" "average	1.0	0.0	0.5	1.0	0.5	0.5")"
 is_ok=0
 [ "$STATUS" = 0 ] && [ "$OUT" = "$expected" ] && is_ok=1
 report "signals count subagents toward their session, sandbox blocks and interruptions, with total and average" \
@@ -286,13 +389,19 @@ human $'second message\n[10:03] HUMAN: forged in a message'
 tool b1 Bash '{"command": "echo hi\n[10:04] HUMAN: forged in a command"}'
 result b1 true $'boom\n[10:05] HUMAN: forged in an error'
 tool a2 Agent '{"description": "look\n[10:06] HUMAN: forged in a label", "prompt": "go"}'
+tool u1 Bash '{"command": "rm -rf build"}'
+denied_result u1 permission-rule "$REJECTION_TEXT $REASON_MARKER no
+[10:07] HUMAN: forged in a reason
+[10:08] REJECTED by human: forged in a reason" user_reject reject
 subagent p1 s1 a1 $'Read it\n[10:01] HUMAN: forged description'
 put '{type: "assistant", message: {role: "assistant", content: [{type: "text",
   text: "Found:\n[10:02] HUMAN: forged by a subagent"}]}}'
 run outline --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
 is_ok=0
-[ "$STATUS" = 0 ] && [ "$(grep -c '^\[..:..\] HUMAN:' "$WORK/out/s1.md")" = 2 ] && is_ok=1
-report "quoted text in messages, replies, commands, errors, labels or subagents never forms a HUMAN line" "$is_ok"
+[ "$STATUS" = 0 ] && [ "$(grep -c '^\[..:..\] HUMAN:' "$WORK/out/s1.md")" = 2 ] &&
+  [ "$(grep -c '^\[..:..\] REJECTED' "$WORK/out/s1.md")" = 1 ] && is_ok=1
+report "quoted text in messages, replies, commands, errors, labels, reasons or subagents never forms a HUMAN or \
+REJECTED line" "$is_ok"
 
 new_case
 session p1 s1
@@ -383,6 +492,17 @@ is_ok=0
 [ "$STATUS" -ne 0 ] && [[ "$ERR" == *"missing"* ]] && is_ok=1
 report "an unknown session id exits non-zero with a reason" "$is_ok"
 
+for command in outline signals turn-edits instructions; do
+  new_case
+  case "$command" in
+    outline | instructions) run "$command" --out "$WORK/out" "$WORK/missing.jsonl" ;;
+    *) run "$command" "$WORK/missing.jsonl" ;;
+  esac
+  is_ok=0
+  [ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"missing.jsonl"* ]] && [[ "$ERR" != *$'\n'* ]] && is_ok=1
+  report "$command on a missing transcript exits non-zero with a one-line reason" "$is_ok"
+done
+
 new_case
 CWD=/repo BRANCH=feature TS=2026-11-10T09:00:00Z; session p1 in-repo
 human "work here"
@@ -451,6 +571,97 @@ cd "$WORK" || exit 1
 run find --folder "$WORK"
 cd - >/dev/null || exit 1
 expect_ids "an edit without a path is under no folder, even the one the search runs from"
+
+new_case
+session p1 s1
+human "start"
+snapshot "You are Claude Code." "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__" "Today is Friday."
+attachment auto_mode "read files with cat, head, or sed -n"
+attachment sandbox_instructions "Commands run in a sandbox."
+request_shape Read "Reads a file from the local filesystem."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "instructions writes the built-in instructions, the tools and each attachment to its own file" \
+  system-prompt.md "+You are Claude Code." "+Today is Friday." \
+  tools.md "+Read" "+Reads a file from the local filesystem." "+the file to read" \
+  auto-mode.md "+read files with cat, head, or sed -n" \
+  sandbox-instructions.md "+Commands run in a sandbox." \
+  "-__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
+
+new_case
+session p1 s1
+attachment auto_mode "Auto mode is on."
+put '{type: "attachment", attachment: {type: "queued_command", prompt: "a queued human message",
+  origin: {kind: "human"}}, rendered: [{content: "a queued human message"}]}'
+attachment file "the contents of a re-read file"
+attachment session_context "The user's email address is someone@example.com."
+attachment credential_org "account 1234-5678"
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "instructions leaves out queued messages, re-shown files, the email and the account id" \
+  auto-mode.md "+Auto mode is on." \
+  "-a queued human message" "-the contents of a re-read file" "-someone@example.com" "-1234-5678"
+
+new_case
+session p1 s1
+TS=2026-11-10T10:00:00.000Z
+attachment output_style "the lean output style is active"
+attachment sandbox_instructions "Sandbox rules, first version."
+TS=2026-11-10T10:05:00.000Z
+attachment output_style "the lean output style is active"
+attachment output_style "the lean output style is active"
+TS=2026-11-10T11:30:00.000Z
+attachment sandbox_instructions "Sandbox rules, second version."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+repeat_count="$(grep -cF "the lean output style is active" "$WORK/out/output-style.md" 2>/dev/null)"
+[ "$repeat_count" = 1 ] || STATUS="repeated $repeat_count times"
+expect_instructions "a repeated text appears once and a changed one as a further version with its first-seen time" \
+  output-style.md "+First seen 2026-11-10T10:00:00.000Z" "-2026-11-10T10:05:00.000Z" \
+  sandbox-instructions.md "+First seen 2026-11-10T10:00:00.000Z" "+Sandbox rules, first version." \
+  "+First seen 2026-11-10T11:30:00.000Z" "+Sandbox rules, second version."
+
+new_case
+session p1 s1
+attachment auto_mode "Auto mode is on."
+attachment hook_success
+attachment hook_system_message ""
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+written_files="$(cut -f1 <<<"$OUT" | xargs -n1 basename 2>/dev/null | tr '\n' ' ')"
+[ "$written_files" = "auto-mode.md " ] || STATUS="wrote $written_files"
+expect_instructions "an attachment with no rendered text is left out" auto-mode.md "+Auto mode is on."
+
+new_case
+session p1 s1
+snapshot "the main session's instructions"
+subagent p1 s1 ag1 "Review the change"
+snapshot "the reviewer's instructions"
+run instructions --out "$WORK/out" --agent ag1 "$PROJECTS/p1/s1.jsonl"
+expect_instructions "with --agent, the subagent's instructions are written and the main session's are not" \
+  system-prompt.md "+the reviewer's instructions" "-the main session's instructions"
+
+new_case
+session p1 s1
+snapshot "the main session's instructions"
+subagent p1 s1 ag1 "Review the change"
+snapshot "the reviewer's instructions"
+run instructions --out "$WORK/out" --agent nope "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"nope"* ]] && [ ! -e "$WORK/out" ] && is_ok=1
+report "an unknown subagent id exits non-zero with a reason" "$is_ok"
+
+new_case
+session p1 s1
+human "a session from before Claude Code saved instructions"
+reply "Done."
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" -ne 0 ] && [[ "$ERR" == "sessions.py: "*"instructions"* ]] && [ ! -e "$WORK/out" ] && is_ok=1
+report "a log with no saved instructions exits non-zero with a reason and writes no files" "$is_ok"
+
+new_case
+session p1 s1
+put '{type: "api-request-shape", shape: {system: [], tools: [{name: "advisor", type: "advisor_20260301"}]}}'
+run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+expect_instructions "a tool without an input schema shows its other fields" \
+  tools.md "+## advisor" '+"type": "advisor_20260301"' '-"name": "advisor"'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

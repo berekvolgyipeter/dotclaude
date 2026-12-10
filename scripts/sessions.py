@@ -1,14 +1,21 @@
 #!/usr/bin/env python3
-"""Finds Claude Code session transcripts for a scope, writes compact outlines of them and counts their friction.
+"""Finds Claude Code session transcripts for a scope, writes compact outlines of them, counts their friction, lists the
+files edited in the current turn and writes the instructions their agents were given.
 
 Usage:
   sessions.py find --session ID | --root DIR --branch NAME | --folder DIR | --since ISO_TIME
       one "<id>\t<start time>\t<start folder>\t<transcript>" line per session, oldest first
   sessions.py outline --out DIR [--view full|human|harness] TRANSCRIPT...
-      one "<outline path>\t<size in bytes>" line per transcript; human keeps the main session's messages, replies,
-      interruptions, skill and agent calls and file edits; harness keeps everything but the replies
+      one "<outline path>\t<size in bytes>" line per transcript, in the view shared/session-outline.md describes
   sessions.py signals TRANSCRIPT...
       a tab-separated header, one row per session (its subagents included), then total and average rows
+  sessions.py turn-edits TRANSCRIPT
+      one path per line: the files the session's own agent changed with Edit, Write or NotebookEdit since the turn
+      started
+  sessions.py instructions --out DIR [--agent ID] TRANSCRIPT
+      one "<file path>\t<size in bytes>" line per source of what Claude Code put in front of the session's agent, or
+      the subagent's with --agent, besides the conversation: the built-in instructions, the tools and each kind of
+      attachment, each distinct text headed by when it was first seen
 
 Runs on Python 3.9+ with the standard library only.
 """
@@ -26,23 +33,37 @@ from pathlib import Path
 
 from transcript import (
     EDITING_TOOLS,
+    InstructionVersion,
     LineKind,
     OutlineLine,
     SessionOutliner,
+    Signal,
+    count_signals,
     edited_paths,
     human_text,
     read_entries,
+    read_instructions,
     single_line,
+    turn_edited_paths,
 )
 
 MIN_HUMAN_MESSAGES = 2
 HUMAN_VIEW_TOOLS = ("Skill", "Agent", *EDITING_TOOLS)
-SANDBOX_BLOCKS_COLUMN = "sandbox_blocks"
-INTERRUPTS_COLUMN = "interrupts"
-SIGNAL_COLUMNS = ("prompts", "denials", "hook_rejections", "failures", SANDBOX_BLOCKS_COLUMN, INTERRUPTS_COLUMN)
 
 
-class SessionNotFoundError(Exception):
+class SessionReaderError(Exception):
+    pass
+
+
+class SessionNotFoundError(SessionReaderError):
+    pass
+
+
+class SubagentNotFoundError(SessionReaderError):
+    pass
+
+
+class NoInstructionsError(SessionReaderError):
     pass
 
 
@@ -55,7 +76,7 @@ class OutlineView(str, Enum):
 
     def keeps(self, line: OutlineLine) -> bool:
         if self is OutlineView.HUMAN:
-            is_human_side = line.kind in (LineKind.HUMAN, LineKind.REPLY, LineKind.INTERRUPTED)
+            is_human_side = line.kind in (LineKind.HUMAN, LineKind.REPLY, LineKind.INTERRUPTED, LineKind.REJECTED)
             return is_human_side or line.tool_name in HUMAN_VIEW_TOOLS
         return self is OutlineView.FULL or line.kind is not LineKind.REPLY
 
@@ -139,27 +160,62 @@ def write_outlines(transcripts: list[Path], out_dir: Path, view: OutlineView) ->
         print(f"{outline_path}\t{outline_path.stat().st_size}")
 
 
-def count_signals(transcript: Path) -> Counter[str]:
-    """The session's signals, its subagents' included, keyed by signals column."""
-    counts: Counter[str] = Counter()
+def format_instruction_versions(versions: list[InstructionVersion]) -> str:
+    """Each text headed by when it was first seen; texts first seen together share one heading."""
+    parts = []
+    last_first_seen: str | None = None
+    for version in versions:
+        if version.first_seen != last_first_seen:
+            parts.append(f"# First seen {version.first_seen}\n")
+            last_first_seen = version.first_seen
+        parts.append(f"{version.text}\n")
+    return "\n".join(parts)
+
+
+def agent_transcript(transcript: Path, agent_id: str | None) -> Path:
+    """The session's own transcript, or with an agent id that subagent's."""
+    if agent_id is None:
+        return transcript
+    subagent = next((path for path in subagent_transcripts(transcript) if path.stem == f"agent-{agent_id}"), None)
+    if subagent is None:
+        raise SubagentNotFoundError(f"no subagent with id {agent_id} in session {transcript.stem}")
+    return subagent
+
+
+def write_instructions(transcript: Path, out_dir: Path, agent_id: str | None) -> None:
+    agent_log = agent_transcript(transcript, agent_id)
+    instructions = read_instructions(read_entries(agent_log))
+    if not instructions:
+        raise NoInstructionsError(f"no saved instructions in {agent_log}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for source, versions in instructions.items():
+        instructions_path = out_dir / f"{source}.md"
+        instructions_path.write_text(format_instruction_versions(versions))
+        print(f"{instructions_path}\t{instructions_path.stat().st_size}")
+
+
+def count_session_signals(transcript: Path) -> Counter[Signal]:
+    """The session's signals, its subagents' included."""
+    counts: Counter[Signal] = Counter()
     for path in [transcript, *subagent_transcripts(transcript)]:
-        outliner = SessionOutliner()
-        lines = outliner.outline(read_entries(path))
-        counts.update(outcome.value for outcome in outliner.outcomes)
-        counts[SANDBOX_BLOCKS_COLUMN] += sum(1 for line in lines if line.kind is LineKind.SANDBOX)
-        counts[INTERRUPTS_COLUMN] += sum(1 for line in lines if line.kind is LineKind.INTERRUPTED)
+        counts.update(count_signals(read_entries(path)))
     return counts
 
 
 def print_signals(transcripts: list[Path]) -> None:
-    print("\t".join(["session", *SIGNAL_COLUMNS]))
-    total: Counter[str] = Counter()
+    print("\t".join(["session", *(signal.value for signal in Signal)]))
+    total: Counter[Signal] = Counter()
     for transcript in transcripts:
-        counts = count_signals(transcript)
+        counts = count_session_signals(transcript)
         total.update(counts)
-        print("\t".join([transcript.stem, *(str(counts[column]) for column in SIGNAL_COLUMNS)]))
-    print("\t".join(["total", *(str(total[column]) for column in SIGNAL_COLUMNS)]))
-    print("\t".join(["average", *(f"{total[column] / len(transcripts):.1f}" for column in SIGNAL_COLUMNS)]))
+        print("\t".join([transcript.stem, *(str(counts[signal]) for signal in Signal)]))
+    print("\t".join(["total", *(str(total[signal]) for signal in Signal)]))
+    print("\t".join(["average", *(f"{total[signal] / len(transcripts):.1f}" for signal in Signal)]))
+
+
+def print_turn_edits(transcript: Path) -> None:
+    for path in turn_edited_paths(read_entries(transcript)):
+        print(path)
 
 
 def session_transcripts() -> list[Path]:
@@ -234,7 +290,7 @@ def print_sessions(sessions: list[Session]) -> None:
 
 
 def parse_arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Find session transcripts and write outlines of them.")
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     find_parser = commands.add_parser("find")
     scope = find_parser.add_mutually_exclusive_group(required=True)
@@ -251,6 +307,12 @@ def parse_arguments() -> argparse.Namespace:
     outline_parser.add_argument("transcripts", type=Path, nargs="+")
     signals_parser = commands.add_parser("signals")
     signals_parser.add_argument("transcripts", type=Path, nargs="+")
+    turn_edits_parser = commands.add_parser("turn-edits")
+    turn_edits_parser.add_argument("transcript", type=Path)
+    instructions_parser = commands.add_parser("instructions")
+    instructions_parser.add_argument("--out", type=Path, required=True)
+    instructions_parser.add_argument("--agent", type=non_empty_text)
+    instructions_parser.add_argument("transcript", type=Path)
     arguments = parser.parse_args()
     if arguments.command == "find" and (arguments.root is None) != (arguments.branch is None):
         find_parser.error("--root and --branch go together")
@@ -274,10 +336,18 @@ def main() -> int:
             print_sessions(find_sessions(arguments))
         elif arguments.command == "outline":
             write_outlines(arguments.transcripts, arguments.out, arguments.view)
+        elif arguments.command == "instructions":
+            write_instructions(arguments.transcript, arguments.out, arguments.agent)
+        elif arguments.command == "turn-edits":
+            print_turn_edits(arguments.transcript)
         else:
             print_signals(arguments.transcripts)
-    except SessionNotFoundError as error:
+    except SessionReaderError as error:
         print(f"sessions.py: {error}", file=sys.stderr)
+        return 1
+    except OSError as error:
+        where = f" {error.filename}:" if error.filename else ""
+        print(f"sessions.py:{where} {error.strerror or error}", file=sys.stderr)
         return 1
     return 0
 

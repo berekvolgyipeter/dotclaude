@@ -6,6 +6,7 @@
 set -uo pipefail
 
 HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/hooks/lint-and-test.sh"
+SCRIPTS="$(dirname "$HOOK")/../scripts"
 FAILS=0
 
 # --- fixture helpers ---
@@ -39,13 +40,22 @@ new_repo() {
 }
 
 user_prompt() {
-  jq -cn --arg t "$1" '{type: "user", message: {role: "user", content: $t}}' >>"$TRANSCRIPT"
+  jq -cn --arg t "$1" '{type: "user", origin: {kind: "human"}, message: {role: "user", content: $t}}' >>"$TRANSCRIPT"
 }
 
+# slash_command <name> — a slash command entry: a non-meta user entry without a human origin
+slash_command() {
+  jq -cn --arg t "<command-name>/$1</command-name>" '{type: "user", message: {role: "user", content: $t}}' \
+    >>"$TRANSCRIPT"
+}
+
+# edit <tool> <path> — a NotebookEdit call names its file as notebook_path, the others as file_path
 edit() {
-  jq -cn --arg tool "$1" --arg p "$2" \
+  local key=file_path
+  [ "$1" = NotebookEdit ] && key=notebook_path
+  jq -cn --arg tool "$1" --arg p "$2" --arg key "$key" \
     '{type: "assistant", message: {role: "assistant",
-      content: [{type: "tool_use", id: "x", name: $tool, input: {file_path: $p}}]}}' >>"$TRANSCRIPT"
+      content: [{type: "tool_use", id: "x", name: $tool, input: {($key): $p}}]}}' >>"$TRANSCRIPT"
   jq -cn '{type: "user", message: {role: "user",
     content: [{type: "tool_result", tool_use_id: "x", content: "ok"}]}}' >>"$TRANSCRIPT"
 }
@@ -94,6 +104,30 @@ edit Edit "$WORK/app/main.py"
 user_prompt "thanks, just answer a question now"
 run_hook
 check "edits only before the last user prompt run nothing" 0 ""
+
+new_case
+new_repo "$WORK/app" lint test
+user_prompt "update the notebook"
+edit NotebookEdit "$WORK/app/analysis.ipynb"
+run_hook
+check "a notebook edit runs its repo's targets" 0 "app:lint app:test"
+
+new_case
+new_repo "$WORK/app" lint test
+user_prompt "change something"
+edit Edit "$WORK/app/main.py"
+slash_command clear
+run_hook
+check "a slash command starts a turn, so edits before it run nothing" 0 ""
+
+new_case
+new_repo "$WORK/app" lint test
+user_prompt "change something"
+edit Edit "$WORK/app/main.py"
+jq -cn '{type: "attachment", attachment: {type: "queued_command", origin: {kind: "human"}, prompt: "and also this"}}' \
+  >>"$TRANSCRIPT"
+run_hook
+check "a message queued mid-turn does not start a turn" 0 "app:lint app:test"
 
 new_case
 new_repo "$WORK/app" lint test
@@ -158,6 +192,29 @@ if [[ "$ERR" != *"no lint target"* ]] || [[ "$ERR" != *"no test target"* ]]; the
 fi
 
 new_case
+new_repo "$WORK/app" lint go-test
+user_prompt "change it"
+edit Edit "$WORK/app/main.py"
+run_hook
+check "a near match is shown, not run, and exits 2" 2 "app:lint"
+if [[ "$ERR" != *"test near match: make go-test"* ]] || [[ "$ERR" != *"test instruction: "* ]]; then
+  echo "FAIL - the missing target's near matches and instruction are relayed"
+  FAILS=$((FAILS + 1))
+fi
+
+new_case
+new_repo "$WORK/app" go-lint unit-tests
+user_prompt "change it"
+edit Edit "$WORK/app/main.py"
+DOTCLAUDE_DISABLE_AUTO_LINT=1 run_hook
+check "a disabled missing target relays nothing" 2 ""
+if [[ "$ERR" =~ lint\ (near\ match|instruction)|no\ lint ]] ||
+  [[ "$ERR" != *"test near match: make unit-tests"* ]]; then
+  echo "FAIL - only the enabled target's lines are relayed"
+  FAILS=$((FAILS + 1))
+fi
+
+new_case
 new_repo "$WORK/app" test
 user_prompt "change it"
 edit Edit "$WORK/app/main.py"
@@ -200,8 +257,9 @@ new_case
 new_repo "$WORK/app" lint test
 user_prompt "change it"
 edit Edit "$WORK/app/main.py"
-mkdir -p "$WORK/hooks"
+mkdir -p "$WORK/hooks" "$WORK/scripts"
 cp "$HOOK" "$WORK/hooks/"
+cp "$SCRIPTS/sessions.py" "$SCRIPTS/transcript.py" "$WORK/scripts/"
 REAL_HOOK="$HOOK"
 HOOK="$WORK/hooks/$(basename "$REAL_HOOK")"
 run_hook
@@ -213,6 +271,21 @@ if [[ "$ERR" != *"no lint target"* ]] || [[ "$ERR" != *"no test target"* ]]; the
 fi
 if [[ "$ERR" != *"check-commands.sh"*"could not resolve"* ]]; then
   echo "FAIL - a missing check-commands.sh shows the script's error and the cause"
+  FAILS=$((FAILS + 1))
+fi
+
+new_case
+new_repo "$WORK/app" lint test
+user_prompt "change it"
+edit Edit "$WORK/app/main.py"
+mkdir -p "$WORK/hooks"
+cp "$HOOK" "$WORK/hooks/"
+HOOK="$WORK/hooks/$(basename "$REAL_HOOK")"
+run_hook
+HOOK="$REAL_HOOK"
+check "a missing session reader exits 1 and runs nothing" 1 ""
+if [[ "$ERR" != *"sessions.py"* ]]; then
+  echo "FAIL - a missing session reader is reported"
   FAILS=$((FAILS + 1))
 fi
 

@@ -30,7 +30,7 @@ The problem and the solution in 1–3 lines, from the user's perspective. What d
 
 ## Before You Start
 
-Include when material. What the executor must know before writing code: the branch and what it starts from, how the work ships (one commit, one MR, several), and constraints on rollout such as older clients that must keep working or a deploy order.
+Include when material. What the executor must know before writing code: constraints on rollout such as older clients that must keep working or a deploy order.
 
 ## Requirements
 
@@ -45,6 +45,7 @@ The heart of the plan: the modules to build or modify, each described by its **i
 For each module:
 
 - **Module** — its name, in domain-glossary vocabulary.
+- **Responsibility** — what it owns, in one line: the decisions it makes and the knowledge they need.
 - **Interface** — what callers depend on. Describe the contract, not the code.
 - **Depth** — one line on the deletion test: if this module vanished, what complexity reappears across its callers? A deep module concentrates a lot behind a small interface. If a module is deliberately shallow, say why it still earns its seam.
 - **Location** — the repo-relative folder it lives in, chosen so the module's pieces stay together.
@@ -53,10 +54,6 @@ For each module:
 
 Include only when the plan creates new folders. A folder tree of the new layout, so a reader sees its shape before the per-module details. The tree shows the intended shape; the implementer may adjust it if the code reveals a better one, and records why.
 
-## Phases
-
-Include only when the work ships in several commits or MRs. One numbered line per phase: what it delivers, which phases it depends on, and that the system still works after it.
-
 ## Key Decisions
 
 The load-bearing choices that constrain implementation, each as `<decision>: <rationale>`. Include only what shapes the work: schema changes, API contracts, architectural decisions, a developer's clarification, an existing pattern being mirrored. Respect documented ADRs; flag and justify any decision that reopens one. Link an ADR recorded for this change instead of restating it.
@@ -64,6 +61,8 @@ The load-bearing choices that constrain implementation, each as `<decision>: <ra
 ## Testing Strategy
 
 Which seams get tested (each with what it catches and misses) and the behaviors to verify *through the interface there* — a good test reads like a specification and survives an internal refactor. Name the behaviors that matter (critical paths, complex logic), not every edge case. Cite prior art: similar tests already in the codebase to mirror.
+
+When a design decision is a structural rule (which module may depend on which, what is defined in one place), add an automated check for it, and say which real or deliberately introduced mistake proves it fails: a check never seen failing may check nothing.
 
 ## Deferred to Implementation
 
@@ -79,6 +78,6 @@ Include when material. Research URLs and library gotchas (the *why*, not just th
 
 ## Execution Record
 
-Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built, a finished phase — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and whether the goal is reached.
+Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and whether the goal is reached.
 
 </plan-template>

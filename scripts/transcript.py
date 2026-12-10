@@ -1,5 +1,9 @@
-"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, and the
-files they edited.
+"""Reads one Claude Code transcript's entries: the outline lines they make, how each tool call was decided, the friction
+signals they hold, the files they edited, and the instructions Claude Code put in front of the agent.
+
+Two kinds of user entry are kept apart: a human message is what the human typed, a message queued mid-turn included;
+a turn start is any non-meta user entry that is not only tool results — a typed prompt or a slash command, say — and
+never a queued message, which arrives as an attachment.
 
 Runs on Python 3.9+ with the standard library only.
 """
@@ -7,6 +11,7 @@ Runs on Python 3.9+ with the standard library only.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
@@ -21,6 +26,21 @@ USER_ENTRY = "user"
 ASSISTANT_ENTRY = "assistant"
 ATTACHMENT_ENTRY = "attachment"
 QUEUED_COMMAND_ATTACHMENT = "queued_command"
+PROMPT_SNAPSHOT_ATTACHMENT = "prompt_snapshot"
+REQUEST_SHAPE_ENTRY = "api-request-shape"
+DYNAMIC_BOUNDARY_MARKER = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__"
+SYSTEM_PROMPT_SOURCE = "system-prompt"
+TOOLS_SOURCE = "tools"
+CONVERSATION_ATTACHMENTS = (
+    QUEUED_COMMAND_ATTACHMENT,
+    "file",
+    "edited_text_file",
+    "compact_file_reference",
+    "already_read_file",
+    "directory",
+)
+# Left out of the instructions output: they hold the user's email and organization id.
+PERSONAL_ATTACHMENTS = ("session_context", "credential_org")
 INTERRUPTION_PREFIX = "[Request interrupted by user"
 HUMAN_ORIGIN = "human"
 TEXT_BLOCK = "text"
@@ -33,8 +53,10 @@ HOOK_SOURCE = "hook"
 CONFIG_SOURCE = "config"
 RULE_REASON = "rule"
 ROUTINE_PERMISSION = (CONFIG_SOURCE, ACCEPT_VERDICT)
-USER_PERMISSION_SOURCES = ("user_temporary", "user_permanent", "user_reject")
+USER_REJECT_SOURCE = "user_reject"
+USER_PERMISSION_SOURCES = ("user_temporary", "user_permanent", USER_REJECT_SOURCE)
 USER_REJECTED_DENIAL = "user-rejected"
+REJECTION_REASON_MARKER = "The user provided the following reason for the rejection:"
 
 
 class LineKind(str, Enum):
@@ -42,19 +64,22 @@ class LineKind(str, Enum):
     REPLY = "reply"
     TOOL = "tool"
     FAILED = "failed"
+    REJECTED = "rejected"
     PERMISSION = "permission"
     DENIED = "denied"
     SANDBOX = "sandbox"
     INTERRUPTED = "interrupted"
 
 
-class ToolOutcome(str, Enum):
-    """Who stopped or questioned a tool call; each value is the signals column it counts toward."""
+class Signal(str, Enum):
+    """A sign of friction in a session; each value is the signals column it counts toward."""
 
     PROMPT = "prompts"
     DENIAL = "denials"
     HOOK_REJECTION = "hook_rejections"
     FAILURE = "failures"
+    SANDBOX_BLOCK = "sandbox_blocks"
+    INTERRUPT = "interrupts"
 
 
 @dataclass(frozen=True)
@@ -64,6 +89,7 @@ class PermissionDecision:
     source: str
     verdict: str
     is_rule_match: bool
+    denial_kind: str
 
     @classmethod
     def from_entry(cls, entry: dict) -> PermissionDecision:
@@ -72,12 +98,23 @@ class PermissionDecision:
             source=decision.get("source", ""),
             verdict=decision.get("decision", ""),
             is_rule_match=decision.get("reasonType") == RULE_REASON,
+            denial_kind=entry.get("toolDenialKind") or "",
         )
 
     @property
     def is_shown(self) -> bool:
         is_routine = (self.source, self.verdict) == ROUTINE_PERMISSION
         return bool(self.source) and not is_routine and not (self.is_rule_match and self.verdict == ACCEPT_VERDICT)
+
+    @property
+    def is_human_answer(self) -> bool:
+        return self.source in USER_PERMISSION_SOURCES and not self.is_rule_match
+
+    @property
+    def is_human_refusal(self) -> bool:
+        """Whether the human refused the call when asked, read from who decided it, never from the result text."""
+        is_refused_prompt = self.source == USER_REJECT_SOURCE and not self.is_rule_match
+        return is_refused_prompt or self.denial_kind == USER_REJECTED_DENIAL
 
     @property
     def decider(self) -> str:
@@ -91,13 +128,19 @@ class OutlineLine:
     tool_name: str = ""
 
 
+@dataclass(frozen=True)
+class InstructionVersion:
+    text: str
+    first_seen: str
+
+
 @dataclass
 class SessionOutliner:
     """Turns one transcript's entries into outline lines, remembering each tool call to label its result."""
 
     tool_labels: dict[str, str] = field(default_factory=dict)
     lines: list[OutlineLine] = field(default_factory=list)
-    outcomes: list[ToolOutcome] = field(default_factory=list)
+    signals: list[Signal] = field(default_factory=list)
 
     def outline(self, entries: list[dict]) -> list[OutlineLine]:
         for entry in entries:
@@ -113,6 +156,7 @@ class SessionOutliner:
             self.lines.append(OutlineLine(LineKind.HUMAN, text))
         elif is_interruption(entry):
             self.lines.append(OutlineLine(LineKind.INTERRUPTED, f"[{time}] INTERRUPTED by human"))
+            self.signals.append(Signal.INTERRUPT)
         elif entry.get("type") == ASSISTANT_ENTRY:
             self._add_assistant_content(time, content)
         elif entry.get("type") == USER_ENTRY and isinstance(content, list):
@@ -133,16 +177,26 @@ class SessionOutliner:
             if block.get("type") != TOOL_RESULT_BLOCK:
                 continue
             label = self.tool_labels.get(block.get("tool_use_id", ""), UNKNOWN_TOOL_LABEL)
-            if block.get("is_error"):
+            if PermissionDecision.from_entry(entry).is_human_refusal:
+                self._add_refusal(time, label, extract_text(block.get("content") or ""))
+            elif block.get("is_error"):
                 failure = shorten(single_line(extract_text(block.get("content") or "")), MAX_FAILURE_CHARS)
                 self.lines.append(OutlineLine(LineKind.FAILED, f"[{time}] FAILED {label}: {failure}"))
             self._add_permission(time, entry, label)
-            outcome = classify_tool_outcome(entry, block)
-            if outcome is not None:
-                self.outcomes.append(outcome)
+            signal = classify_tool_signal(entry, block)
+            if signal is not None:
+                self.signals.append(signal)
         if entry.get("sandboxViolations"):
             text = f"[{time}] SANDBOX: {json.dumps(entry['sandboxViolations'])}"
             self.lines.append(OutlineLine(LineKind.SANDBOX, text))
+            self.signals.append(Signal.SANDBOX_BLOCK)
+
+    def _add_refusal(self, time: str, label: str, result_text: str) -> None:
+        text = f"[{time}] REJECTED by human: {label}"
+        reason = result_text.partition(REJECTION_REASON_MARKER)[2].strip()
+        if reason:
+            text += f"\n    reason: {indent_continuation(shorten(reason, MAX_HUMAN_CHARS))}"
+        self.lines.append(OutlineLine(LineKind.REJECTED, text))
 
     def _add_permission(self, time: str, entry: dict, label: str) -> None:
         decision = PermissionDecision.from_entry(entry)
@@ -154,17 +208,22 @@ class SessionOutliner:
             self.lines.append(OutlineLine(LineKind.DENIED, text))
 
 
-def classify_tool_outcome(entry: dict, result_block: dict) -> ToolOutcome | None:
+def classify_tool_signal(entry: dict, result_block: dict) -> Signal | None:
     """Classifies a tool result by who decided on the call, never by its text, which can quote anything."""
     decision = PermissionDecision.from_entry(entry)
     if decision.verdict == REJECT_VERDICT and decision.source == HOOK_SOURCE:
-        return ToolOutcome.HOOK_REJECTION
+        return Signal.HOOK_REJECTION
     if decision.verdict == REJECT_VERDICT and (decision.source == CONFIG_SOURCE or decision.is_rule_match):
-        return ToolOutcome.DENIAL
-    is_human_answer = decision.source in USER_PERMISSION_SOURCES and not decision.is_rule_match
-    if is_human_answer or entry.get("toolDenialKind") == USER_REJECTED_DENIAL:
-        return ToolOutcome.PROMPT
-    return ToolOutcome.FAILURE if result_block.get("is_error") else None
+        return Signal.DENIAL
+    if decision.is_human_answer or decision.is_human_refusal:
+        return Signal.PROMPT
+    return Signal.FAILURE if result_block.get("is_error") else None
+
+
+def count_signals(entries: list[dict]) -> Counter[Signal]:
+    outliner = SessionOutliner()
+    outliner.outline(entries)
+    return Counter(outliner.signals)
 
 
 def read_entries(transcript: Path) -> list[dict]:
@@ -199,6 +258,14 @@ def human_text(entry: dict) -> str | None:
         if entry.get("type") == ATTACHMENT_ENTRY and is_queued_human
         else None
     )
+
+
+def is_turn_start(entry: dict) -> bool:
+    """Whether the entry starts a turn: a non-meta user entry that is not only tool results."""
+    if entry.get("type") != USER_ENTRY or entry.get("isMeta"):
+        return False
+    content = (entry.get("message") or {}).get("content")
+    return isinstance(content, str) or any(block.get("type") != TOOL_RESULT_BLOCK for block in content or [])
 
 
 def is_interruption(entry: dict) -> bool:
@@ -258,3 +325,47 @@ def edited_paths(entries: list[dict]) -> list[str]:
                 tool_input = block.get("input") or {}
                 paths.append(str(tool_input.get("file_path") or tool_input.get("notebook_path") or ""))
     return paths
+
+
+def turn_edited_paths(entries: list[dict]) -> list[str]:
+    """The files the agent changed since the last turn start, each once, in first-edit order."""
+    turn_start = max((index for index, entry in enumerate(entries) if is_turn_start(entry)), default=-1)
+    return list(dict.fromkeys(path for path in edited_paths(entries[turn_start + 1 :]) if path))
+
+
+def read_instructions(entries: list[dict]) -> dict[str, list[InstructionVersion]]:
+    """Per source, the distinct texts put in front of the agent besides the conversation, in first-seen order."""
+    instructions: dict[str, list[InstructionVersion]] = {}
+    for entry in entries:
+        for source, text in instruction_texts(entry):
+            if not text.strip():
+                continue
+            versions = instructions.setdefault(source, [])
+            if all(version.text != text for version in versions):
+                versions.append(InstructionVersion(text=text, first_seen=str(entry.get("timestamp", ""))))
+    return instructions
+
+
+def instruction_texts(entry: dict) -> list[tuple[str, str]]:
+    """The (source, text) pairs one entry put in front of the agent."""
+    if entry.get("type") == REQUEST_SHAPE_ENTRY:
+        return [(TOOLS_SOURCE, describe_tool(tool)) for tool in (entry.get("shape") or {}).get("tools") or []]
+    if entry.get("type") != ATTACHMENT_ENTRY:
+        return []
+    attachment = entry.get("attachment") or {}
+    if attachment.get("type") == PROMPT_SNAPSHOT_ATTACHMENT:
+        parts = attachment.get("systemPrompt") or []
+        return [(SYSTEM_PROMPT_SOURCE, "\n".join(part for part in parts if part != DYNAMIC_BOUNDARY_MARKER))]
+    if attachment.get("type") in CONVERSATION_ATTACHMENTS + PERSONAL_ATTACHMENTS:
+        return []
+    text = "\n".join(extract_text(block.get("content") or "") for block in entry.get("rendered") or [])
+    return [(str(attachment.get("type", "")).replace("_", "-"), text)]
+
+
+def describe_tool(tool: dict) -> str:
+    """The tool's name, description and input schema; a tool without a schema shows its other fields instead."""
+    details = tool.get("input_schema") or {
+        key: value for key, value in tool.items() if key not in ("name", "description")
+    }
+    body = json.dumps(details, indent=2)
+    return f"## {tool.get('name', '')}\n\n{tool.get('description', '')}\n\n```json\n{body}\n```"

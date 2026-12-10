@@ -1,6 +1,6 @@
 ---
 name: review-correctness
-description: "Correctness reviewer for a change set, dispatched by review-changes on every review: logic errors, edge cases, silent failures, broken interfaces, resource leaks and performance traps. Provide CHANGE_SET_ROOT, DIFF_BASE, the files, automated check failures and the focus hint in the prompt."
+description: "Correctness reviewer for a change set, dispatched by review-changes on every review: logic errors, edge cases, silent failures, broken interfaces, resource leaks and performance traps. Provide CHANGE_SET_ROOT, DIFF_BASE, the files and the focus hint in the prompt."
 model: opus
 tools:
   - "Read"
@@ -8,6 +8,12 @@ tools:
   - "Bash(git -C * show *)"
   - "Bash(grep *)"
   - "Bash(find *)"
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/review-read-only.sh"
 ---
 
 Read `~/.claude/skills/review-changes/references/reviewer-brief.md` first and follow it: it says what you receive,
@@ -33,5 +39,3 @@ here are the ones tests most often miss, so trace each changed path rather than 
 5. **Resource management** — unclosed files or connections, missing cleanup in `finally` blocks or context managers.
 6. **Performance traps** — work that grows worse than it needs to: a query or call inside a loop, an algorithm a
    size class slower than the obvious one, repeated computation of the same value, unbounded memory growth.
-7. **Automated check failures** — explain each failing lint or test check in your files as a finding at the line that
-   causes it.

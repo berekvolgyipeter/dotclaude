@@ -1,7 +1,8 @@
 #!/bin/bash
 # Stop hook: run the lint and test commands check-commands.sh resolves in the git root of every
-# file edited by Edit or Write; a target with no command gets a reminder to run it by hand.
-# Exit 2 tells Claude Code to block and continue; any other non-zero exit is a hard error.
+# file the session reader lists as edited in this turn; a target with no command gets the script's near matches and
+# instruction.
+# Exit 2 tells Claude Code to block and continue; any other non-zero exit is an error the user sees.
 
 # 🤘 Hooks in you, hooks in me, hooks in the ceiling
 #    For that well hung feeling
@@ -24,6 +25,7 @@ is_disabled() {
 SELF="${BASH_SOURCE[0]}"
 [ -L "$SELF" ] && SELF="$(readlink "$SELF")"
 CHECK_COMMANDS="$(dirname "$SELF")/../scripts/check-commands.sh"
+SESSION_READER="$(dirname "$SELF")/../scripts/sessions.py"
 
 INPUT=$(cat)
 is_disabled "${DOTCLAUDE_DISABLE_AUTO_LINT:-}" && is_disabled "${DOTCLAUDE_DISABLE_AUTO_TEST:-}" && exit 0
@@ -31,15 +33,11 @@ is_disabled "${DOTCLAUDE_DISABLE_AUTO_LINT:-}" && is_disabled "${DOTCLAUDE_DISAB
 TRANSCRIPT=$(jq -r '.transcript_path // empty' <<<"$INPUT")
 [ -f "$TRANSCRIPT" ] || exit 0
 
-# Only edits since the last real user prompt count. Tool results and injected meta entries
-# (skill bodies, reminders) also carry role "user" but are not prompts.
-EDITED=$(jq -rs '
-  def prompt: .type == "user" and (.isMeta | not)
-    and ((.message.content // []) | type == "string" or any(.[]; .type != "tool_result"));
-  (map(prompt) | rindex(true) // -1) as $last
-  | .[$last + 1:][] | select(.message.role? == "assistant") | .message.content[]?
-  | select(.type == "tool_use" and (.name == "Edit" or .name == "Write")) | .input.file_path // empty' \
-  "$TRANSCRIPT" 2>/dev/null)
+# The reader's own error reaches stderr; linting nothing would hide it.
+if ! EDITED=$(python3 "$SESSION_READER" turn-edits "$TRANSCRIPT"); then
+  echo "stop hook — could not list this turn's edited files with $SESSION_READER (error above)" >&2
+  exit 1
+fi
 
 ROOTS=$(while IFS= read -r file; do
   [ -n "$file" ] || continue
@@ -53,7 +51,8 @@ MISSING=0
 while IFS= read -r root; do
   [ -n "$root" ] || continue
   notes=()
-  # On failure the script's own error reaches stderr, and every target falls back to the reminder.
+  missing_lines=""
+  # On failure the script's own error reaches stderr, and every target counts as missing.
   commands=$(bash "$CHECK_COMMANDS" "$root") \
     || echo "stop hook — $root: could not resolve the lint and test commands (error above)" >&2
   for target in lint test; do
@@ -62,6 +61,8 @@ while IFS= read -r root; do
     cmd=$(sed -n "s/^$target: //p" <<<"$commands")
     if [ -z "$cmd" ] || [ "$cmd" = none ]; then
       notes+=("no $target target")
+      # The target's remaining lines (near matches, instruction), shown but never run.
+      missing_lines+=$(grep "^$target " <<<"$commands")$'\n'
       MISSING=1
       continue
     fi
@@ -75,13 +76,11 @@ while IFS= read -r root; do
     fi
   done
   [ ${#notes[@]} -gt 0 ] && echo "stop hook — $root: ${notes[*]}" >&2
+  grep . <<<"$missing_lines" >&2
 done <<<"$ROOTS"
 
 if [ "$FAILED" -ne 0 ]; then
   echo "Fix the FAILED targets above before finishing." >&2
-fi
-if [ "$MISSING" -ne 0 ]; then
-  echo "For each missing target, run the project's own lint or test command; if it has none, say so." >&2
 fi
 if [ "$FAILED" -ne 0 ] || [ "$MISSING" -ne 0 ]; then
   exit 2

@@ -5,6 +5,7 @@ allowed-tools:
   - Bash(grep *)
   - Bash(find *)
   - Bash(python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py sync ~/.claude/skills/plugin-browser)
+  - Bash(python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py sync-if-due ~/.claude/skills/plugin-browser)
   - Bash(python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py audit ~/.claude/skills/plugin-browser)
   - Read
   - Edit(~/.claude/skills/plugin-browser/references/catalog.json)
@@ -16,19 +17,18 @@ Help users discover and explore skills, agents, commands, plugins, and agent har
 
 ## Catalog
 
-The catalog at `~/.claude/skills/plugin-browser/references/catalog.json` lists every repository with its description and topics. Each entry has these fields: `github` (source repo), `local_path` (where it's cloned), `description` (what it contains), `topics` (keyword tags), and `content_types` (e.g. skills, agents, commands, plugins, frameworks, workflows).
-
-All repos are cloned under `~/.claude/skills-references/plugin-browser/`, each at its catalog `local_path`.
+The catalog at `~/.claude/skills/plugin-browser/references/catalog.json` lists every repository with its description and topics. Each entry has these fields: `github` (source repo), `description` (what it contains), `topics` (keyword tags), and `content_types` (e.g. skills, agents, commands, plugins, frameworks, workflows).
 
 ## Check the clones
 
-Before searching, check that the clones were synced recently and since the catalog last changed. `find ~/.claude/skills-references/.plugin-browser-synced -mtime -30 -newer ~/.claude/skills/plugin-browser/references/catalog.json` prints the path when they were. If it prints nothing or errors, sync them before searching:
+Before searching, run this; it syncs the clones only when a sync is due, printing progress lines while it does, then
+prints one `<github>\t<clone folder>` line per repo:
 
 ```sh
-python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py sync ~/.claude/skills/plugin-browser
+python3 ~/.claude/skills/plugin-browser/scripts/skill_references.py sync-if-due ~/.claude/skills/plugin-browser
 ```
 
-If the sync fails, say so and search the clones that exist.
+Take each repo's clone folder from those lines. If the sync fails, say so and search the clones that exist.
 
 When the user asks to refresh, update, or audit the references, follow [references/refresh.md](references/refresh.md) instead — it also audits the clones against upstream and refines the catalog.
 
@@ -37,14 +37,14 @@ When the user asks to refresh, update, or audit the references, follow [referenc
 Pick the relevant repos from the catalog's descriptions and topics, then search them with `grep` and `find`; they also cover hidden folders such as `.claude-plugin/`, `.archon/` and `.claude/`, where manifests, workflows and skills live. Try several phrasings and synonyms of the user's need, since keyword search only matches the words you give it.
 
 ```sh
-grep -ril --include='*.md' --include='*.yaml' --include='*.json' "<keyword>" ~/.claude/skills-references/plugin-browser/<repo-dir>
+grep -ril --include='*.md' --include='*.yaml' --include='*.json' "<keyword>" <clone folder>
 ```
 
 To list a repo's contents, and its plugin manifests for richer metadata:
 
 ```sh
-find ~/.claude/skills-references/plugin-browser/<repo-dir> \( -name '*.md' -o -name '*.yaml' \) -not -path '*/.git/*'
-find ~/.claude/skills-references/plugin-browser/<repo-dir> \( -name 'marketplace.json' -o -name '*plugin*.json' \) -not -path '*/.git/*'
+find <clone folder> \( -name '*.md' -o -name '*.yaml' \) -not -path '*/.git/*'
+find <clone folder> \( -name 'marketplace.json' -o -name '*plugin*.json' \) -not -path '*/.git/*'
 ```
 
 ## Workflow

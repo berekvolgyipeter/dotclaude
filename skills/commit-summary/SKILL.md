@@ -1,6 +1,6 @@
 ---
 name: commit-summary
-description: Summarize the uncommitted changes for the developer before they commit — a plain-language summary, a tree of the changed files, and a suggested conventional commit message. Use only when the user asks for a commit message or a summary of their uncommitted changes before committing.
+description: Summarize the uncommitted changes for the developer before they commit — a plain-language summary, a tree of the changed files, and a suggested commit message. Use only when the user asks for a commit message or a summary of their uncommitted changes before committing.
 model: haiku
 context: fork
 background: false
@@ -20,7 +20,8 @@ Read `~/.claude/shared/change-set.md` and follow it with the arguments.
 
 Start with the changed and untracked files from the overview, and `git -C <root> diff --stat HEAD` for their size.
 Read each changed file's diff and each untracked file, enough to say what it does and why. Note the change type, the
-area it touches, and whether it breaks an interface.
+area it touches, and whether it breaks an interface. Run `git -C <root> log --oneline -20` for the style of the repo's
+commit messages.
 
 ## Step 3: Write the Summary
 
@@ -28,37 +29,8 @@ area it touches, and whether it breaks an interface.
   understands. Group related edits into one bullet; no file names.
 - **Files** — a tree of the changed and untracked files only, rooted at the repo, each file with a `←` note of a few
   words on what changed in it. Mark added and untracked files `(new)`, deleted `(deleted)` and renamed `(from <old path>)`.
-- **Commit message** — one line per the rules below.
-
-### Commit message
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<type>(<optional scope>): <imperative summary>
-```
-
-| Type | When to use |
-|------|-------------|
-| `feat` | New feature or capability |
-| `fix` | Bug fix |
-| `refactor` | Code change that is neither a fix nor a feature |
-| `test` | Adding or updating tests |
-| `docs` | Documentation only |
-| `build` | Build system or dependencies |
-| `chore` | Tooling, config, anything that fits no other type |
-| `style` | Formatting, whitespace — no logic change |
-| `perf` | Performance improvement |
-| `ci` | CI/CD pipeline changes |
-| `revert` | Reverts an earlier commit |
-
-- **Imperative mood** — "add X", not "added X" or "adds X"
-- **No period** at the end
-- **≤ 72 characters** total (type + scope + summary)
-- **Lowercase** summary after the colon
-- Scope is optional — use it when the change is clearly scoped to one area (e.g. `fix(auth): ...`)
-- If the change spans multiple concerns, use the dominant concern's type and omit the scope
-- Add `!` after the type/scope when the change breaks an existing interface (e.g. `feat!: drop v1 API`)
+- **Commit message** — the subject line only, as the Commit Messages section of the general rules says, with no body:
+  the summary bullets already explain the change.
 
 ## Output
 

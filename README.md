@@ -38,8 +38,8 @@ flowchart LR
     Ready -->|short instruction| Impl
     Ready -->|one behavior, test-first| TDD[tdd]
     Impl -->|seams to test| TDD
-    Impl -->|changes| CR[review-changes]
-    CR -->|findings| Impl
+    Impl -->|stage, review, then review the fixes| CR[review-changes]
+    CR -->|findings, decided alone| Impl
     Impl -->|deviations, skipped findings| Rec([Execution Record or final report])
 ```
 
@@ -47,13 +47,15 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Caller([implement, validate or developer]) -->|uncommitted · pr · since ref| RC[review-changes]
-    RC -->|size, risk and project stakes| Depth{lite · standard · full}
-    Depth -->|always| Core[review-correctness · review-standards]
+    Caller([implement, validate or developer]) -->|uncommitted · unstaged · pr · merge| RC[review-changes]
+    RC -->|added lines and risk| Depth{lite · standard · full}
+    Depth -->|lite| Alone[coordinator alone, as correctness and standards]
+    Depth -->|standard · full| Core[review-correctness · review-standards]
     Depth -->|when the change touches them| Cond[review-security · review-tests]
-    Core -->|findings| Verify[dedupe and verify]
+    Core -->|findings| Verify[dedupe, verify, check against glossary and ADRs]
     Cond -->|findings| Verify
-    Verify -->|confirmed findings| Caller
+    Verify -->|findings to judge| Caller
+    Alone -->|findings, already checked| Verify
 ```
 
 ### Validation
@@ -61,24 +63,23 @@ flowchart LR
 ```mermaid
 flowchart LR
     Done([Change built]) -->|by implement or by hand| Val[validate]
-    Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real · code review if none ran]
-    Checks -->|sorted findings| Dev{developer: fix now · later · as-is}
-    Dev -->|fix now| Fix[fix round · then rechecks and review-changes]
-    Fix -->|still open| Dev
-    Dev -->|done| Rep([validation.md in the change folder])
-    Rep -.->|after the commit| Retro[retro @change folder]
+    Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
+    Checks -->|findings, decided alone| Fix[one fix round · rechecks · review-changes on unstaged work]
+    Checks -->|a fix would change what was agreed| Dev{developer: fix now · later · as-is}
+    Dev --> Fix
+    Fix -->|every finding not fixed, with its reason| Rep([validation.md in the change folder])
 ```
 
 ### Retro
 
 ```mermaid
 flowchart LR
-    Due([SessionStart reminder]) -->|full| Retro[retro]
-    Task([developer]) -->|task at hand · session · change folder| Retro
-    Retro -->|human and harness views · signal counts| Helpers[human helper · harness helper]
-    Helpers -->|findings| Report([report in ~/.claude/retros])
-    Report -.->|whenever the developer wants| Fixes[plan the fixes]
-    Learn([/learn]) -->|background| Edits([uncommitted edits · unapplied learnings])
+    Start([reminder or developer]) --> Retro[retro]
+    Retro --> Helpers[human and harness helpers]
+    Helpers -->|findings| Check[checked against the session record, root cause found]
+    Check -->|high problems, one at a time| Agree{developer: confirm · correct · reject}
+    Agree --> Report([report in ~/.claude/retros])
+    Report -.->|when the developer wants| Design[design-change]
 ```
 
 ## Runtime Flow
@@ -104,7 +105,7 @@ flowchart LR
 
 The engineering skills rest on these tenets:
 
-- **Deep modules** — small interfaces that hide a lot of functionality.
+- **Deep modules** — small interfaces that hide a lot of functionality, judged by one clean-architecture guide whose findings cite what they rest on.
 - **Behavior-first testing** — tests through public interfaces, built one vertical slice at a time.
 - **Domain-grounded** — the project's glossary and recorded decisions.
 - **Evidence over speculation** — explore the code and research before designing.
@@ -112,7 +113,7 @@ The engineering skills rest on these tenets:
 - **Validate continuously** — no stage hands off unchecked work.
 - **Human-first** — every session pitched at the user's level of understanding.
 
-**Self-improving harness.** `retro` judges past sessions and proposes fixes to the harness, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
+**Self-improving harness.** `retro` judges past sessions and reports the problems you agree on, in your own words, for a design session to fix, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
 
 **Security-first defaults.** Claude runs smoothly inside a sandbox but can't read your secrets, change your machine, or touch remotes without asking — see [settings.json](#settingsjson).
 
@@ -124,12 +125,12 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | Do only what is requested, no-guessing policy, consistency, dedicated file tools, fail-safe shell commands, check-before-implementing, docs sync, rules awareness |
+| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, commit messages, user or project level for Claude setup, rules awareness |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
 | [ts-test.md](rules/ts-test.md) | TypeScript test files | Vitest conventions, mocking boundaries, determinism, test organization |
-| [docs.md](rules/docs.md) | Markdown files | Documentation principles, timeless writing, avoid volatile details |
+| [docs.md](rules/docs.md) | Markdown files | Documentation principles, timeless writing, avoid volatile details, current state only |
 
 ### [Shared](shared/)
 
@@ -140,7 +141,10 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/change-set.md](shared/change-set.md) | Finds the one change set to work on and gathers its overview |
 | [shared/planning-context.md](shared/planning-context.md) | Glossary, ADR and rule loading plus the change folder layout, shared by the planning artifacts |
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
-| [shared/codebase-design.md](shared/codebase-design.md) | The deep-module vocabulary and principles for designing and discussing a module's shape |
+| [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
+| [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
+| [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
+| [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -157,15 +161,15 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [learn](skills/learn/SKILL.md) | Background capture of lessons from the current session and its permission prompts, left as uncommitted edits |
 | [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop |
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
-| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, written up as plain-language design docs before planning |
+| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, chosen from compared approaches and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
-| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, a branch, or everything since a ref, sized to the change's risk; the session then judges and fixes the findings |
+| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
-| [retro](skills/retro/SKILL.md) | Look back over past sessions and propose harness or project fixes in a short report the developer acts on whenever they want |
-| [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk when the change was validated |
-| [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested conventional commit message |
-| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find module-deepening refactor opportunities, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
+| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on |
+| [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk from every validated change on the branch |
+| [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
+| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
 | [py-debug](skills/py-debug/SKILL.md) | Python debugging |
 | [ts-debug](skills/ts-debug/SKILL.md) | TypeScript/Node debugging |
 | [plugin-browser](skills/plugin-browser/SKILL.md) | Browse, discover, and explore skills, agents, plugins and agent harness frameworks from curated community and official repos |
@@ -176,25 +180,32 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 |-------|-------------|
 | [documentation-manager](agents/documentation-manager.md) | Keeps docs in sync with code changes |
 
+**[retro/](agents/retro/)**
+
+| Agent | Description |
+|-------|-------------|
+| [retro-human](agents/retro/retro-human.md) | The developer's feedback, questions and skill usage in past sessions, dispatched by retro |
+| [retro-harness](agents/retro/retro-harness.md) | Friction, procedure, review misses, automation and security in past sessions, dispatched by retro |
+
 **[review/](agents/review/)**
 
 | Agent | Description |
 |-------|-------------|
 | [review-correctness](agents/review/review-correctness.md) | Logic, edge cases, silent failures and broken interfaces in a change set, dispatched by review-changes |
-| [review-standards](agents/review/review-standards.md) | The user's coding rules, simplicity and code smells in a change set, dispatched by review-changes |
+| [review-standards](agents/review/review-standards.md) | Coding rules, the repo's instructions and design in a change set, dispatched by review-changes |
 | [review-security](agents/review/review-security.md) | Security issues in a change set that touches a security surface, dispatched by review-changes |
 | [review-tests](agents/review/review-tests.md) | Missing and weak tests in a change set, dispatched by review-changes |
 
 ### [Hooks](hooks/)
 
-Event-driven shell scripts registered in `settings.json`.
+Event-driven shell scripts registered in `settings.json`, or in an agent's frontmatter for that agent alone.
 
 | Hook | Event | Description |
 |------|-------|-------------|
-| [standalone-excluded-commands.sh](hooks/standalone-excluded-commands.sh) | `PreToolUse` | Denies Bash calls that mix a `sandbox.excludedCommands` entry with other commands, since those run sandboxed. `list-excluded-commands.sh` lists these commands up front |
+| [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
-| [list-excluded-commands.sh](hooks/list-excluded-commands.sh) | `SessionStart` | Lists the `sandbox.excludedCommands` entries and how to call them so they run unsandboxed: alone, with no pipes, `$()`, backticks or redirects |
-| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited since the last user prompt, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets and showing a missing target's near matches; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [review-read-only.sh](hooks/review-read-only.sh) | `PreToolUse` (review agents) | Lets the review agents run only their read commands, so a review never writes |
 
 ### [Output Styles](output-styles/)
 
@@ -209,9 +220,9 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 | File | Description |
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
-| [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none`, for the Stop hook and the engineering skills |
-| [sessions.py](scripts/sessions.py) | Finds session transcripts and writes compact outlines and friction counts of them, for `retro` and `learn` |
-| [transcript.py](scripts/transcript.py) | Reads one session transcript's entries into outline lines and permission outcomes, for `sessions.py` |
+| [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none` with near matches and what to run instead, for the Stop hook and the engineering skills |
+| [sessions.py](scripts/sessions.py) | Reads past session transcripts for `retro`, `learn` and the Stop hook |
+| [transcript.py](scripts/transcript.py) | Reads one session transcript, for `sessions.py` |
 
 ### [settings.json](settings.json)
 
@@ -226,15 +237,15 @@ Shared permissions, preferences, and security posture. Built for auto mode: the 
 - **No phoning home** — telemetry and error reporting are off.
 - **Docker is the exception** — it runs outside the sandbox and only auto mode judges it, so a container can reach secrets and the machine that the lines above keep from Claude.
 
-Only a listed set of tools that can't work inside the sandbox run outside it — Claude can't take any other command out of the sandbox on its own — and Claude's package caches are kept separate from yours. This repo's linked config is readable without a prompt and from the sandbox in any project, and skill reference repos are writable from it too, so their maintenance scripts run anywhere.
+Only a listed set of tools that can't work inside the sandbox, plus single commands you approve per project, run outside it — Claude can't take a command out of the sandbox without your approval — and Claude's package caches are kept separate from yours. This repo's linked config is readable without a prompt and from the sandbox in any project, and skill reference repos are writable from it too, so their maintenance scripts run anywhere.
 
 ## Setup
 
 ### Prerequisites
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed
-- Project-level Claude memory lives at `.claude/CLAUDE.md` (not a root-level `CLAUDE.md`) — commands and agents that read or write project memory assume this path
-- Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is asked to run the project's own commands
+- `jq`, `perl` and `python3`, which the hooks run; without `jq` the review agents' guard blocks every command
+- Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is shown the similarly named targets and told what to run instead
 
 ### Installation
 
@@ -311,7 +322,7 @@ uv sync
 ```
 
 `make lint` fails on any line longer than 120 characters in tracked or untracked (non-ignored) `.sh` and `.py` files.
-It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, and each linked entry is listed in this README and installed.
+It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, and each rule with one home is defined only there.
 
 ### Conventions
 
@@ -323,15 +334,15 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 
 - [coleam00/context-engineering-intro](https://github.com/coleam00/context-engineering-intro) — inspiration for some commands and rules
 - [trailofbits/claude-code-config](https://github.com/trailofbits/claude-code-config) — security and privacy focused settings
-- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; multi-session retro with generalist helpers batched by session, and unattended runs
+- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons; approaches laid out before one is chosen, a non-obvious one among them, and smells decided by their condition
 - [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning and implementation practices; independent review that sees only the change and its contract
 - [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns; interface-as-contract documentation
-- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; fix now, later or as-is triage; turning repeated corrections into hooks
-- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo
+- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; approaches compared before choosing; fix now, later or as-is triage; feedback signals in the developer's words
+- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings that cite a rule or are left out as taste, hand-synced pairs as leakage, structural rules turned into checks
 - [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; a verdict per learning before anything is written
-- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; the retro's fix ladder
+- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; steps that changed nothing, as removal candidates; structural checks shown to fail
 - [ghostsecurity/skills](https://github.com/ghostsecurity/skills) — codebase exploration heuristics
 - [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis patterns; walking the diff in reading order
-- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments
-- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; fixing a repeated mistake at the highest level that works
+- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments; approaches compared before choosing
+- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over; structural checks shown to fail
 - [openai/plugins](https://github.com/openai/plugins) — story-anchored run-for-real verification and patch-risk analysis

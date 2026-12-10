@@ -8,7 +8,7 @@
 input=$(cat)
 
 # Extract all fields in a single jq pass; // "" always emits a line so read -r assigns empty on absent fields
-# Sum raw token counts for exact used-token display (avoids rounding from integer percentage)
+# Sum raw token counts for the context figure
 { read -r cwd; read -r model; read -r effort; read -r used_pct; read -r ctx_size; read -r ctx_used_tokens; } < <(
   echo "$input" | jq -r '
     (.cwd // .workspace.current_dir // ""),
@@ -66,23 +66,26 @@ if [ -n "$model" ]; then
   if [ -n "$effort" ] && [ "$effort" != "null" ]; then
     model_part="${model_part} $(printf "${MAGENTA}(%s)${RESET}" "$effort")"
   fi
-  if [ -n "$used_pct" ] && [ "$used_pct" != "null" ]; then
-    ctx_int=$(printf "%.0f" "$used_pct")  # round float to integer for comparison
-    if [ "$ctx_int" -lt 50 ]; then
-      ctx_color="$CTX_GREEN"
-    elif [ "$ctx_int" -lt 80 ]; then
-      ctx_color="$CTX_YELLOW"
+  # The figure is the used tokens over the full window; the colour comes from used_percentage, which Claude Code
+  # measures against the auto-compact window, so red means compaction is near. No colour while it is empty.
+  if [ -n "$ctx_size" ] && [ "$ctx_size" != "null" ]; then
+    ctx_pct=$(awk -v n="$ctx_used_tokens" -v s="$ctx_size" 'BEGIN { printf "%.0f", n * 100 / s }')
+    used_k=$(awk -v n="$ctx_used_tokens" 'BEGIN { printf "%.1f", n / 1000 }')
+    total_k=$(awk -v n="$ctx_size" 'BEGIN { printf "%.0f", n / 1000 }')
+    ctx_str="ctx: ${ctx_pct}% (${used_k}k / ${total_k}k)"
+    if [ -n "$used_pct" ] && [ "$used_pct" != "null" ]; then
+      ctx_int=$(printf "%.0f" "$used_pct")  # round float to integer for comparison
+      if [ "$ctx_int" -lt 50 ]; then
+        ctx_color="$CTX_GREEN"
+      elif [ "$ctx_int" -lt 80 ]; then
+        ctx_color="$CTX_YELLOW"
+      else
+        ctx_color="$CTX_RED"
+      fi
+      model_part="${model_part} $(printf "${ctx_color}%s${RESET}" "$ctx_str")"
     else
-      ctx_color="$CTX_RED"
+      model_part="${model_part} ${ctx_str}"
     fi
-    ctx_str="ctx: $(printf "%.0f" "$used_pct")%"
-    if [ -n "$ctx_size" ] && [ "$ctx_size" != "null" ]; then
-      # Format used tokens from raw counts (exact); total window size rounded to nearest k
-      used_k=$(awk -v n="$ctx_used_tokens" 'BEGIN { printf "%.1f", n / 1000 }')
-      total_k=$(awk -v n="$ctx_size" 'BEGIN { printf "%.0f", n / 1000 }')
-      ctx_str="${ctx_str} (${used_k}k / ${total_k}k)"
-    fi
-    model_part="${model_part} $(printf "${ctx_color}%s${RESET}" "$ctx_str")"
   fi
   parts+=("$model_part")
 fi

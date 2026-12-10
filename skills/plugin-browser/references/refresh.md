@@ -13,7 +13,7 @@ Sync clones each catalog repo, or pulls it if present, and reapplies its `sparse
 
 ## 2. Review the findings
 
-Before deciding on a flagged path, look inside it: list its files with `git -C <clone> ls-tree -r --name-only HEAD <path>` and read a sample with `git -C <clone> show HEAD:<file>`. Folder names mislead — a `docs/` can be user guides or internal planning notes — so decide from content, not names.
+Before deciding on a flagged path, look inside it, in the clone the audit names on the repo's `- clone:` line: list its files with `git -C <clone> ls-tree -r --name-only HEAD <path>` and read a sample with `git -C <clone> show HEAD:<file>`. Folder names mislead — a `docs/` can be user guides or internal planning notes — so decide from content, not names.
 
 A path belongs in the checkout when someone browsing for skills, agents, commands, plugins, or agent frameworks would want to read it: component definitions, plugin manifests, workflow definitions, the README, and user-facing guides. It stays out when it is noise for search: tests, CI, build and source code, lockfiles, translations, copies of the same skills generated for other harnesses, and the maintainers' internal plans or notes.
 
