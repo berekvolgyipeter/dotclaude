@@ -70,8 +70,8 @@ One round, with no retry; when nothing is to be fixed, run only its review step:
 2. **Test.** Run the lint and test commands `bash ~/.claude/scripts/check-commands.sh <root>` prints; for a target it
    prints as `none`, follow its instruction line. A fix whose lint or tests fail is undone — its own edit
    reversed, never the file restored through git — and goes to Deferred as `deferred, fix failed: <what is still
-   wrong>`. A failure in code no fix touched was there before the fixes: report it in Findings as `not fixed:
-   <failure>, there before the fixes`, and undo nothing for it.
+   wrong>`. A failure in code no fix touched was there before the fixes: it goes to Deferred as `deferred, there
+   before the fixes: <failure>`, and nothing is undone for it.
 3. **Recheck.** Rerun once each check that raised a fixed finding, with the same prompt; the run check also gets its
    first-run scenario blocks, with the instruction to run those scenarios again, failed ones first, so the fix is
    proven on the scenario that failed. Evidence keeps each scenario's latest result. A fixed finding that comes back

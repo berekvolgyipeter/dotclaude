@@ -46,7 +46,8 @@ One block per scenario, as the run check reported it:
 Every actionable finding, with its outcome:
 
 - #<n> <one line> — <fixed | deferred | deferred, fix failed: <what is still wrong> | deferred, needs agreement: <what
-  it would change> | not fixed: <reason> | as-is: <the developer's reason>>
+  it would change> | deferred, there before the fixes: <failure> | not fixed: <reason> | as-is: <the developer's
+  reason>>
 
 Every finding dropped in sorting, with its reason:
 
@@ -54,7 +55,7 @@ Every finding dropped in sorting, with its reason:
 
 ## Deferred
 
-- [ ] <finding> — `<path>:<line>`
+- [ ] <finding> — `<path>:<line> | <failing command>`
 
 </report-template>
 
