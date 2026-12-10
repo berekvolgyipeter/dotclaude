@@ -74,9 +74,9 @@ Invoke the `tdd` skill and drive each seam to test through its red-green loop, o
 
 ## 5. Test and Lint
 
-- Get the commands with `bash ~/.claude/scripts/check-commands.sh <repo root>`: a `lint:` and a `test:` line, each with the command to run or `none`.
-- Run the full test suite — the `test` command, or for `none` the project's documented runner (`pytest`, `npm test`, `cargo test`, etc.). Fix failures by fixing code, never by weakening or deleting tests.
-- Run the linter — the `lint` command, or for `none` the documented lint, format and type-check commands — and fix every error.
+- Get the commands with `bash ~/.claude/scripts/check-commands.sh <repo root>`: a `lint:` and a `test:` line, each with the command to run or `none`; for `none`, follow that target's instruction line.
+- Run the full test suite with the `test` command. Fix failures by fixing code, never by weakening or deleting tests.
+- Run the linter with the `lint` command, and fix every error.
 - Re-run until both pass clean.
 - A failure that also happens without your change is pre-existing: record it and leave it alone. Check it at the base in a separate worktree, or by confirming it touches nothing you changed — never stash, reset or switch branches, since the uncommitted work is the user's to review.
 - When the project has neither a test runner nor a linter, record that and carry it into the report.

@@ -47,7 +47,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    Caller([implement, validate or developer]) -->|uncommitted · unstaged · pr| RC[review-changes]
+    Caller([implement, validate or developer]) -->|uncommitted · unstaged · pr · merge| RC[review-changes]
     RC -->|added lines and risk| Depth{lite · standard · full}
     Depth -->|lite| Alone[coordinator alone, as correctness and standards]
     Depth -->|standard · full| Core[review-correctness · review-standards]
@@ -125,12 +125,12 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, commit messages, rules awareness |
+| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, commit messages, user or project level for Claude setup, rules awareness |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
 | [ts-test.md](rules/ts-test.md) | TypeScript test files | Vitest conventions, mocking boundaries, determinism, test organization |
-| [docs.md](rules/docs.md) | Markdown files | Documentation principles, timeless writing, avoid volatile details |
+| [docs.md](rules/docs.md) | Markdown files | Documentation principles, timeless writing, avoid volatile details, current state only |
 
 ### [Shared](shared/)
 
@@ -164,7 +164,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, chosen from compared approaches and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
-| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, or a branch, sized to the change; reports findings for the caller to judge |
+| [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with evidence and risk from every validated change on the branch |
@@ -198,13 +198,14 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 
 ### [Hooks](hooks/)
 
-Event-driven shell scripts registered in `settings.json`.
+Event-driven shell scripts registered in `settings.json`, or in an agent's frontmatter for that agent alone.
 
 | Hook | Event | Description |
 |------|-------|-------------|
 | [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
-| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets and showing a missing target's near matches; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [review-read-only.sh](hooks/review-read-only.sh) | `PreToolUse` (review agents) | Lets the review agents run only their read commands, so a review never writes |
 
 ### [Output Styles](output-styles/)
 
@@ -219,7 +220,7 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 | File | Description |
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
-| [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none`, for the Stop hook and the engineering skills |
+| [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none` with near matches and what to run instead, for the Stop hook and the engineering skills |
 | [sessions.py](scripts/sessions.py) | Reads past session transcripts for `retro`, `learn` and the Stop hook |
 | [transcript.py](scripts/transcript.py) | Reads one session transcript, for `sessions.py` |
 
@@ -243,7 +244,8 @@ Only a listed set of tools that can't work inside the sandbox, plus single comma
 ### Prerequisites
 
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed
-- Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is asked to run the project's own commands
+- `jq`, `perl` and `python3`, which the hooks run; without `jq` the review agents' guard blocks every command
+- Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is shown the similarly named targets and told what to run instead
 
 ### Installation
 

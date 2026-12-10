@@ -68,7 +68,7 @@ One round, with no retry; when nothing is to be fixed, run only its review step:
    you make it, as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan — after
    its closing `Complete` entry, under a `Validation` entry — otherwise in the report. Leave the fixes unstaged.
 2. **Test.** Run the lint and test commands `bash ~/.claude/scripts/check-commands.sh <root>` prints; for a target it
-   prints as `none`, run the project's documented command. A fix whose lint or tests fail is undone — its own edit
+   prints as `none`, follow its instruction line. A fix whose lint or tests fail is undone — its own edit
    reversed, never the file restored through git — and goes to Deferred as `deferred, fix failed: <what is still
    wrong>`. A failure in code no fix touched was there before the fixes: report it in Findings as `not fixed:
    <failure>, there before the fixes`, and undo nothing for it.

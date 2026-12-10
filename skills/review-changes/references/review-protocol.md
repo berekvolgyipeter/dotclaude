@@ -6,6 +6,8 @@ one verified list of findings. You see none of the session that wrote the change
 
 This review must not modify anything under review — no file edits, and no working-tree or git-state mutations
 (`git stash/checkout/reset/commit`, but also `rm`, `mv`, in-place edits). It runs no lint or tests. It only reports.
+The one exception: in merge mode, rebuilding a committed merge writes git objects, and no branch, tag, index or
+working-tree file.
 
 ## Step 0: Find the Change Set
 
@@ -13,10 +15,12 @@ Pick the mode from the arguments, then follow `~/.claude/shared/change-set.md` i
 
 - `pr`, optionally followed by a base branch → **PR mode**;
 - `unstaged` → **unstaged mode**;
-- neither → **delta mode**.
+- `merge` → **merge mode**;
+- none of these → **delta mode**.
 
-The words `pr` and `unstaged`, and a `depth:<lite|standard|full>` token, are not part of the focus hint. If the change
-set stops with a candidate list, "no changes" or a request to name the base branch, reply with exactly that and stop.
+The words `pr`, `unstaged` and `merge`, and a `depth:<lite|standard|full>` token, are not part of the focus hint. If
+the change set stops with a candidate list, "no changes", "no merge to review", no record of the automatic merge, a
+failed rebuild or a request to name the base branch, reply with exactly that and stop.
 
 ## Focus Hint
 

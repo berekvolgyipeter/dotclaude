@@ -1,6 +1,7 @@
 #!/bin/bash
 # Stop hook: run the lint and test commands check-commands.sh resolves in the git root of every
-# file the session reader lists as edited in this turn; a target with no command gets a reminder to run it by hand.
+# file the session reader lists as edited in this turn; a target with no command gets the script's near matches and
+# instruction.
 # Exit 2 tells Claude Code to block and continue; any other non-zero exit is an error the user sees.
 
 # 🤘 Hooks in you, hooks in me, hooks in the ceiling
@@ -50,7 +51,8 @@ MISSING=0
 while IFS= read -r root; do
   [ -n "$root" ] || continue
   notes=()
-  # On failure the script's own error reaches stderr, and every target falls back to the reminder.
+  missing_lines=""
+  # On failure the script's own error reaches stderr, and every target counts as missing.
   commands=$(bash "$CHECK_COMMANDS" "$root") \
     || echo "stop hook — $root: could not resolve the lint and test commands (error above)" >&2
   for target in lint test; do
@@ -59,6 +61,8 @@ while IFS= read -r root; do
     cmd=$(sed -n "s/^$target: //p" <<<"$commands")
     if [ -z "$cmd" ] || [ "$cmd" = none ]; then
       notes+=("no $target target")
+      # The target's remaining lines (near matches, instruction), shown but never run.
+      missing_lines+=$(grep "^$target " <<<"$commands")$'\n'
       MISSING=1
       continue
     fi
@@ -72,13 +76,11 @@ while IFS= read -r root; do
     fi
   done
   [ ${#notes[@]} -gt 0 ] && echo "stop hook — $root: ${notes[*]}" >&2
+  grep . <<<"$missing_lines" >&2
 done <<<"$ROOTS"
 
 if [ "$FAILED" -ne 0 ]; then
   echo "Fix the FAILED targets above before finishing." >&2
-fi
-if [ "$MISSING" -ne 0 ]; then
-  echo "For each missing target, run the project's own lint or test command; if it has none, say so." >&2
 fi
 if [ "$FAILED" -ne 0 ] || [ "$MISSING" -ne 0 ]; then
   exit 2

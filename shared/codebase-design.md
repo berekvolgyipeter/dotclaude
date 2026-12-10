@@ -72,7 +72,8 @@ Each principle carries the questions to ask of a design, a plan or a change. Ask
 - _Ask:_ Could a different interface make this error impossible, or this special case the ordinary one?
 
 **9. Alternatives were weighed and the trade-off written down.**
-- _Ask:_ What else was considered, and what does this choice give up?
+- **A breaking change is weighed, not avoided.** Its cost is how big it is and whom it affects; set that against how much simpler the design gets.
+- _Ask:_ What else was considered, and what does this choice give up? For a breaking change: how big is it, whom does it affect, and how much simpler does the design get?
 
 ### Design smells
 

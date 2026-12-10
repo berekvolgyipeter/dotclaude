@@ -192,6 +192,29 @@ if [[ "$ERR" != *"no lint target"* ]] || [[ "$ERR" != *"no test target"* ]]; the
 fi
 
 new_case
+new_repo "$WORK/app" lint go-test
+user_prompt "change it"
+edit Edit "$WORK/app/main.py"
+run_hook
+check "a near match is shown, not run, and exits 2" 2 "app:lint"
+if [[ "$ERR" != *"test near match: make go-test"* ]] || [[ "$ERR" != *"test instruction: "* ]]; then
+  echo "FAIL - the missing target's near matches and instruction are relayed"
+  FAILS=$((FAILS + 1))
+fi
+
+new_case
+new_repo "$WORK/app" go-lint unit-tests
+user_prompt "change it"
+edit Edit "$WORK/app/main.py"
+DOTCLAUDE_DISABLE_AUTO_LINT=1 run_hook
+check "a disabled missing target relays nothing" 2 ""
+if [[ "$ERR" =~ lint\ (near\ match|instruction)|no\ lint ]] ||
+  [[ "$ERR" != *"test near match: make unit-tests"* ]]; then
+  echo "FAIL - only the enabled target's lines are relayed"
+  FAILS=$((FAILS + 1))
+fi
+
+new_case
 new_repo "$WORK/app" test
 user_prompt "change it"
 edit Edit "$WORK/app/main.py"
