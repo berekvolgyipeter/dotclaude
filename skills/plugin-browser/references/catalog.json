@@ -267,7 +267,7 @@
                 "/skills/",
                 "/docs/",
                 "/README.md",
-                "/CLAUDE.md",
+                "/AGENTS.md",
                 "/GLOSSARY.md"
             ]
         },
@@ -359,7 +359,7 @@
                 "/.archon/commands/",
                 "/.archon/workflows/",
                 "!/.archon/workflows/**/fixtures/",
-                "!/.archon/workflows/e2e-*",
+                "!/.archon/workflows/test-workflows/",
                 "!/.archon/workflows/rasmus-tests/",
                 "/.claude/skills/",
                 "/.claude/agents/",

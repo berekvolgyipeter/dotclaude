@@ -1,7 +1,7 @@
 ---
 name: pr-summary
-description: Write a brief, copyable PR or MR summary of a branch's changes against a target branch (the default branch unless one is named), with the evidence, risk and deferred items from the validation reports of the branch's changes when there are any. Use when the user asks for a PR summary, PR/MR description or merge request summary. Pass on any line above its block unchanged.
-model: haiku
+description: Write a brief, copyable PR or MR summary of a branch's changes against a target branch (the default branch unless one is named), with the risks from the validation reports of the branch's changes when there are any. Use when the user asks for a PR summary, PR/MR description or merge request summary. Pass on any line above its block unchanged.
+model: sonnet
 context: fork
 background: false
 argument-hint: "[repo] [target-branch] [@change-folder...]"
@@ -24,16 +24,10 @@ name is the basename of CHANGE_SET_ROOT. In a folder holding both forms, take th
 - **With change folders** — the report in each for the chosen repo; a folder without one adds nothing.
 - **Without one** — every report for the chosen repo in the folders under `<CHANGE_SET_ROOT>/.claude/plans/` whose
   `**Branch:**` line names CURRENT_BRANCH.
-- **None found** — leave out Evidence, Risk and Deferred.
+- **None found** — leave out Risk.
 
-Order the reports by their folder's number prefix, lowest first. From each, read:
-
-- its title, the H1 without `Validation — `, and its `**Date:**`;
-- the opening words of its Verdict: `Goal reached`, `Goal partly reached` or `Goal not reached`;
-- every scenario under its Evidence heading, from each `#### <scenario> — <result>` heading. A scenario passed only
-  when its result starts with `Pass`; every other scenario is **open**, named with its result as written;
-- its Risk section;
-- the unticked boxes (`- [ ]`) under its Deferred heading — none from any other section; ticked ones are done.
+Order the reports by their folder's number prefix, lowest first. From each, read only its title (the H1 without
+`Validation — `), its `**Date:**` and its Risk section.
 
 ## Step 3: Write the Summary
 
@@ -51,8 +45,7 @@ only they know. It starts with the reports used:
 - One report — `From the validation of <date>, <report title>`
 - Several — `From the validations of <n> changes, <earliest date> to <latest date>`
 
-It ends `: before pasting, confirm that the <open scenarios and/or Deferred items> are still open and that the risk
-resting on them still holds.` when the block shows any, else with a full stop.
+It ends `: before pasting, confirm that the risk still holds.`
 
 Nothing else stands outside the block.
 
@@ -71,21 +64,13 @@ summary on what was done
 
 summary on what was done
 
-## Evidence
-
-- <report title> — <Verdict opening words> · <p> of <n> scenarios passed; open: <scenario> (<result>), …
-
 ## Risk
 
 <the reports' Risk sections merged into a few lines, worst first: anything one-way, then the widest reach>
-
-## Deferred
-
-- [ ] <deferred finding>
 ````
 
 <example>
-From the validations of 2 changes, 2026-03-12 to 2026-03-14: before pasting, confirm that the open scenarios and Deferred items are still open and that the risk resting on them still holds.
+From the validations of 2 changes, 2026-03-12 to 2026-03-14: before pasting, confirm that the risk still holds.
 
 ````markdown
 # feat/oauth-login
@@ -101,19 +86,10 @@ by email when one exists.
 
 OAuth sessions use the existing session store and expire like password sessions.
 
-## Evidence
-
-- Session store cleanup — Goal reached · 3 of 3 scenarios passed
-- Google sign-in — Goal partly reached · 2 of 3 scenarios passed; open: Sign in on a phone (Blocked)
-
 ## Risk
 
-Reversible by reverting the commits. Affects every login; linking by email is safe because Google returns verified
-addresses — proven by a test.
-
-## Deferred
-
-- [ ] Show an error when Google sign-in is cancelled
+Reversible by reverting the commits. Affects every login; linking by email trusts that Google returns only verified
+addresses.
 ````
 </example>
 
@@ -122,9 +98,15 @@ addresses — proven by a test.
 - Keep it very short — a quick glance should tell the reader what happened
 - Use short `##` sections grouped by area/feature, focused on *what* and *why* — no file lists, no editorializing or
   suggested improvements
-- Evidence, Risk and Deferred come only from validation reports: leave all three out when there is none, and leave out
-  Deferred when it has no unticked item
-- `; open: …` only when some scenario is not passed; leave out how real each run was, which stays in the reports
+- The block holds only what the change does and its risks — it is read by the MR's reviewers, not by the developer:
+  - No test status: nothing on what was or was not tested, run by hand or is still to test, and no scenario verdicts —
+    that is the MR's current status, not part of the change. A new test that is part of the diff is a
+    change like any other and may be named.
+  - Nothing the CI already shows: no "tests pass", "lint is clean", "the build succeeds".
+  - No local-only context: no design, plan, decision or test-part numbers ("design 1", "hand tests parts 1–3"), no
+    validation reports, and nothing about the developer's own machine or setup ("the Mac's Docker").
+- Risk comes only from validation reports and is left out when there is none. Keep each risk as what the change could
+  break and how far it reaches; drop the report's words on whether a test or a run covered it
 - Name a file or folder only when it is among the changed or untracked files, or `git -C <root> ls-files -- <path>`
   prints at least one path (drop a `:line` suffix first). An error or no output means it is not part of the PR. This
   covers text taken from the report too: leave out only the path and the words that only lead into it
