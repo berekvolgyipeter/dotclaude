@@ -1,6 +1,6 @@
 ---
 name: commit-summary
-description: Summarize the uncommitted changes for the developer before they commit — a plain-language summary, a tree of the changed files, and a suggested commit message. Use only when the user asks for a commit message or a summary of their uncommitted changes before committing.
+description: Summarize the uncommitted changes for the developer before they commit — a plain-language summary, a tree of the changed files, and a suggested commit message. Use only when the user asks for a summary of their uncommitted changes before committing.
 model: haiku
 context: fork
 background: false

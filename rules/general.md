@@ -62,7 +62,7 @@ Before finishing any change to behavior, interfaces, configuration, or dependenc
 
 These apply to every commit message you write or suggest, sized to what a reader of the history needs.
 
-- **Subject** — one imperative line of at most 72 characters. For most commits it is the whole message.
+- **Subject** — one imperative line of at most 72 characters. It is the whole message unless a body is clearly needed; when in doubt, leave the body out.
 - **Body** — only when the subject cannot carry what a reader needs: a big change over several topics, a reason the diff does not show, or a breaking change. After a blank line, say what and why in at most three lines wrapped at 72, never a list of what the diff shows.
 - **Format** — Conventional Commits, with `!` for a breaking change, unless the repo's recent commits use another style; then follow theirs.
 
