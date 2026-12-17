@@ -50,7 +50,7 @@ text a fix would put back>
 
 - <one line> — <below the bar | cause already gone | rejected in an earlier report and not seen since>
 
-Next step: a design session on this whole report.
+/design-change <this report's path>
 
 </report-template>
 

@@ -138,6 +138,7 @@
       "Edit(**/.env.development)",
       "Edit(**/.env.staging)",
       "Edit(**/.env.production)",
+      "Edit(~/.claude/away/**)",
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
@@ -230,7 +231,7 @@
       "Bash(brew services *)",
       "Bash(ssh *)",
       "Bash(scp *)",
-      "Bash(rsync *:*)",
+      "Bash(rsync *)",
       "Bash(launchctl *)",
       "Bash(defaults write *)",
       "Bash(defaults delete *)",
@@ -240,9 +241,7 @@
       "Bash(scutil *)",
       "Bash(osascript *)",
       "Edit(**/settings.json)",
-      "Edit(**/settings.local.json)",
-      "Write(**/settings.json)",
-      "Write(**/settings.local.json)"
+      "Edit(**/settings.local.json)"
     ],
     "additionalDirectories": [
       "~/.claude/agents",
@@ -273,6 +272,27 @@
         ]
       }
     ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "away",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh switch"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh signal"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -290,6 +310,25 @@
           {
             "type": "command",
             "command": "bash $HOME/.claude/hooks/lint-and-test.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh answer",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh guard"
           }
         ]
       }
@@ -387,6 +426,7 @@
   "autoMemoryEnabled": false,
   "theme": "dark",
   "remoteControlAtStartup": true,
+  "autoContinueAtUsageLimit": true,
   "autoMode": {
     "allow": [
       "$defaults",
