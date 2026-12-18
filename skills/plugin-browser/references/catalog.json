@@ -370,6 +370,33 @@
             ]
         },
         {
+            "github": "microsoft/FreeHand",
+            "description": "Freehand is a standalone agent harness from Microsoft, not a Claude Code plugin: it takes Claude Code's place rather than extending it, with its own terminal, browser and desktop interfaces and an ACP server for editors, and works with several model providers. Its idea is a minimal harness that leaves the work to the model: a short, purely descriptive runtime prompt, one bash tool, a context the model edits itself, and a per-turn meter of context, tokens, cost and time. It loads a repository's AGENTS.md or CLAUDE.md and its Agent Skills only in folders the user trusts. Security warning: there is no sandbox, and nothing asks before the model's commands run — they run as the user, with the user's files, network and credentials. The only command gate is a pre-command hook the user sets up in their own Freehand config; run untrusted code in a container or VM.",
+            "topics": [
+                "agent-harness",
+                "standalone",
+                "minimal-harness",
+                "bitter-lesson",
+                "context-management",
+                "bash-only",
+                "acp",
+                "multi-provider",
+                "no-sandbox"
+            ],
+            "content_types": [
+                "frameworks"
+            ],
+            "sparse": [
+                "/README.md",
+                "/SECURITY.md",
+                "/docs/*.md",
+                "!/docs/releasing.md",
+                "!/docs/ci.md",
+                "/desktop/README.md",
+                "/src/freehand/prompt.md"
+            ]
+        },
+        {
             "github": "affaan-m/ECC",
             "description": "ECC (formerly everything-claude-code) by Affaan Mustafa — an \"agent harness operating system\" shipped as a Claude Code plugin. Bundles a large set of agents (planning, review, build repair, security, architecture, domain work), skills (TDD, research, security, docs, frontend, data, ML, operations), command shims, per-language rule sets, hooks and memory with session summaries, continuous learning and instincts, MCP configs, and AgentShield security scanning for prompts, hooks, MCP, permissions, and secrets. Adapters extend it to other agent harnesses; also includes long-form usage and security guides and example per-stack CLAUDE.md configurations.",
             "topics": [
