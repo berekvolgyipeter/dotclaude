@@ -37,14 +37,13 @@ run_hook() {
   STATUS=$?
 }
 
-# check <name> <reminds|silent>
+# check <name> <reminds|silent> — a reminder is shown to the developer only, never added to Claude's context
 check() {
   local is_ok=0
   if [ "$STATUS" = 0 ]; then
     case "$2" in
-      reminds) jq -e '.hookSpecificOutput.hookEventName == "SessionStart"
-        and (.hookSpecificOutput.additionalContext | endswith(": A harness retro is due: /retro full"))
-        and .systemMessage == "A harness retro is due: /retro full"' <<<"$OUT" >/dev/null 2>&1 && is_ok=1 ;;
+      reminds) jq -e '.systemMessage == "A harness retro is due: /retro full" and (has("hookSpecificOutput") | not)' \
+        <<<"$OUT" >/dev/null 2>&1 && is_ok=1 ;;
       silent) [ -z "$OUT" ] && is_ok=1 ;;
     esac
   fi

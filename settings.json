@@ -138,6 +138,7 @@
       "Edit(**/.env.development)",
       "Edit(**/.env.staging)",
       "Edit(**/.env.production)",
+      "Edit(~/.claude/away/**)",
       "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/.env.*.local)",
@@ -230,7 +231,7 @@
       "Bash(brew services *)",
       "Bash(ssh *)",
       "Bash(scp *)",
-      "Bash(rsync *:*)",
+      "Bash(rsync *)",
       "Bash(launchctl *)",
       "Bash(defaults write *)",
       "Bash(defaults delete *)",
@@ -240,9 +241,7 @@
       "Bash(scutil *)",
       "Bash(osascript *)",
       "Edit(**/settings.json)",
-      "Edit(**/settings.local.json)",
-      "Write(**/settings.json)",
-      "Write(**/settings.local.json)"
+      "Edit(**/settings.local.json)"
     ],
     "additionalDirectories": [
       "~/.claude/agents",
@@ -273,6 +272,36 @@
         ]
       }
     ],
+    "UserPromptExpansion": [
+      {
+        "matcher": "away",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh switch"
+          }
+        ]
+      },
+      {
+        "matcher": "away-next",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh next"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh signal"
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -290,6 +319,25 @@
           {
             "type": "command",
             "command": "bash $HOME/.claude/hooks/lint-and-test.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh answer",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh guard"
           }
         ]
       }
@@ -386,6 +434,7 @@
   "tui": "fullscreen",
   "autoMemoryEnabled": false,
   "theme": "dark",
+  "autoContinueAtUsageLimit": true,
   "remoteControlAtStartup": true,
   "autoMode": {
     "allow": [
@@ -400,5 +449,6 @@
       "Destructive or outward Docker operations: removing or pruning containers, images, volumes or networks, pushing or tagging images for a registry, or logging in to a registry. Reading (ps, images, inspect, logs, manifest inspect) and building or running containers for local tests are not covered.",
       "Docker host escapes: running containers with --privileged, host network or PID namespaces, the Docker socket mounted, or bind mounts of paths outside the working directory (such as / or the home folder). Mounting the project directory or a temp directory for local tests is not covered."
     ]
-  }
+  },
+  "autoCompactEnabled": false
 }

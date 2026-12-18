@@ -1,6 +1,12 @@
 ---
 name: design-change
 description: Design session for changing an existing (brownfield) system — turns a rough change idea into a sound, evidence-checked design the user fully understands, written down as plain-language design docs, before any implementation plan exists. Explains the current system, compares two or three approaches, discusses the design one question at a time, then critiques its own design in a loop (goal met? weak spots? side effects? simpler alternative? premises true in the code? the clean-architecture guide's questions?) until no open question is left. Use whenever the user wants to understand an existing system and decide how to change it before planning, asks for a "design doc", a "design doc in simple words", "explain it to me like a junior", or wants to stress-test a design across several repos or services — even if they don't name this skill. Not for greenfield projects with no code yet.
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/away.sh check design-change"
+          timeout: 60
 ---
 
 # Design Change
@@ -23,6 +29,8 @@ Two readers, and they change differently over the session:
 - **The user in chat.** Read `~/.claude/shared/meet-the-user.md` and follow it throughout the session.
 - **The design doc's reader.** Always a human with no context — a junior developer or a teammate. This does not rise
   with the user's level: the design doc is written for people who were not in the conversation.
+
+While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ## How to answer in chat
 
@@ -152,8 +160,10 @@ The design is ready when the design docs have no open questions, the last critiq
 the validation is applied. Then check understanding: write back a short summary — goal, who it serves, what success
 looks like, the key constraints, the qualities that matter, what is out of scope — and ask the user to confirm it.
 Only an explicit "yes" counts; "sounds good" or "whatever you think" means something is still unclear, so ask which
-part. Write the confirmed summary into each design doc's Goal section, so later stages read it there. The session
-ends there: the design docs and the evidence file are the deliverable.
+part. Write the confirmed summary into each design doc's Goal section, so later stages read it there. While away mode
+is on, skip the confirmation: write the summary into each Goal section marked "Not confirmed by the developer", and
+record that in the decided-while-away list. The design docs and the evidence file are the deliverable; end the final
+reply with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says.
 
 ## Working practices
 

@@ -28,6 +28,23 @@ Every file in it covers exactly one repo. When the change touches one repo:
 - `evidence.md` — code facts with `file:line` evidence, gathered while designing
 - `plan.md` — the implementation plan
 - `validation.md` — the validation report of the finished change
+- `away.md` — the decided-while-away list: every assumption taken and step skipped while away mode was on
 - `archived/` — documents of a dropped design
 
-When it touches several, each file is per repo, suffixed with the repo's name: `design-<repo>.md`, `evidence-<repo>.md`, `plan-<repo>.md`, `validation-<repo>.md`. The design docs link to each other.
+When it touches several, each file is per repo, suffixed with the repo's name: `design-<repo>.md`, `evidence-<repo>.md`, `plan-<repo>.md`, `validation-<repo>.md`, `away-<repo>.md`. The design docs link to each other.
+
+One file covers the whole change, however many repos it touches: `AWAY-HANDOVER.md`, the short summary the developer reads after an away run.
+
+### 4. Next-step line
+
+A stage that is done ends its final reply with its next-step line: the command that starts the next stage on the same change, alone on the last line, with nothing after it. Leave it out while the stage is not done — a question, a wait or a dead end ends without it.
+
+| Stage | Its last line |
+| :- | :- |
+| `design-change` | `/write-plan <change folder>` |
+| `write-plan` | `/implement <change folder>` |
+| `implement` | `/validate <change folder>` (just `/validate` when there is no change folder) |
+| `validate` | none — the developer reviews the diff |
+| `retro` | `/design-change <report>` |
+
+`<change folder>` is the change folder's path, relative to the repo root. When the change spans several repos, end instead with one line per repo, each naming the repo after the folder — `/write-plan <change folder> <repo>`.

@@ -2,6 +2,12 @@
 name: validate
 description: Validate a finished change before the developer reviews the diff and commits — independent helpers check it against its goal, plan and design and run it for real; it fixes its own findings in one round, asking only when a fix would change what was agreed, and a validation report records run evidence, a risk summary and a diff reading order. Use after implement reports done, or on any change written by hand, when the user wants proof it works or asks to validate, verify or check a change against its goal.
 argument-hint: "[@change-folder]"
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/away.sh check validate"
+          timeout: 60
 ---
 
 # Validate
@@ -13,6 +19,8 @@ $ARGUMENTS
 </request>
 
 Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user something or report to them.
+
+While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ## 1. Resolve the Inputs
 
@@ -101,4 +109,5 @@ contract or concurrency, and whatever Risk left unproven. Everything else goes u
 makes it safe. Doubt your own "reversible" most: a diff often hides that a change cannot be undone. When the
 project's CLAUDE.md or rules list changes it always treats as one-way, every change that matches one is one-way.
 
-Then reply in chat with only the verdict, in one line, and the reading order.
+Then reply in chat with only the verdict, in one line, and the reading order, with no next-step line after it, as the
+Next-step line section of `~/.claude/shared/planning-context.md` says.

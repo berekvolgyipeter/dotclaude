@@ -4,8 +4,9 @@ files edited in the current turn and writes the instructions their agents were g
 
 Usage:
   sessions.py find --session ID | --root DIR --branch NAME | --folder DIR | --since ISO_TIME
-      one "<id>\t<start time>\t<start folder>\t<transcript>" line per session, oldest first
-  sessions.py outline --out DIR [--view full|human|harness] TRANSCRIPT...
+      one "<id>\t<start time>\t<start folder>\t<transcript>\t<mark>" line per session, oldest first, the mark
+      normal, away or background-away
+  sessions.py outline --out DIR [--view full|human|harness|away] TRANSCRIPT...
       one "<outline path>\t<size in bytes>" line per transcript, in the view shared/session-outline.md describes
   sessions.py signals TRANSCRIPT...
       a tab-separated header, one row per session (its subagents included), then total and average rows
@@ -32,22 +33,33 @@ from enum import Enum
 from pathlib import Path
 
 from transcript import (
+    AWAY_VIEW_MAX_TOOL_INPUT_CHARS,
     EDITING_TOOLS,
+    MAX_TOOL_INPUT_CHARS,
+    HookMessageKind,
     InstructionVersion,
     LineKind,
     OutlineLine,
     SessionOutliner,
     Signal,
     count_signals,
+    custom_title,
     edited_paths,
+    hook_message,
     human_text,
     read_entries,
     read_instructions,
     single_line,
+    slash_command_args,
     turn_edited_paths,
 )
 
 MIN_HUMAN_MESSAGES = 2
+# The away hook (hooks/away.sh) writes the note and names the sessions it starts; keep these in step with it.
+AWAY_NOTE_EVENT = "UserPromptSubmit"
+AWAY_NOTE_TEXT = "Away mode is on"
+AWAY_NAME_PREFIX = "Away:"
+MAX_BACKGROUND_HUMAN_MESSAGES = 1
 HUMAN_VIEW_TOOLS = ("Skill", "Agent", *EDITING_TOOLS)
 
 
@@ -68,21 +80,37 @@ class NoInstructionsError(SessionReaderError):
 
 
 class OutlineView(str, Enum):
-    """Which outline lines a reader gets: all of them, the human side, or the harness side."""
+    """Which outline lines a reader gets: all of them, the human side, the harness side, or all of them with the
+    hooks' messages and longer tool inputs."""
 
     FULL = "full"
     HUMAN = "human"
     HARNESS = "harness"
+    AWAY = "away"
 
     def keeps(self, line: OutlineLine) -> bool:
+        if line.kind is LineKind.HOOK:
+            return self is OutlineView.AWAY
         if self is OutlineView.HUMAN:
             is_human_side = line.kind in (LineKind.HUMAN, LineKind.REPLY, LineKind.INTERRUPTED, LineKind.REJECTED)
             return is_human_side or line.tool_name in HUMAN_VIEW_TOOLS
-        return self is OutlineView.FULL or line.kind is not LineKind.REPLY
+        return self in (OutlineView.FULL, OutlineView.AWAY) or line.kind is not LineKind.REPLY
 
     @property
     def keeps_subagents(self) -> bool:
         return self is not OutlineView.HUMAN
+
+    @property
+    def max_tool_input_chars(self) -> int:
+        return AWAY_VIEW_MAX_TOOL_INPUT_CHARS if self is OutlineView.AWAY else MAX_TOOL_INPUT_CHARS
+
+
+class SessionMark(str, Enum):
+    """Whether away mode was ever on in a session, and whether away mode started it with nobody typing in it since."""
+
+    NORMAL = "normal"
+    AWAY = "away"
+    BACKGROUND_AWAY = "background-away"
 
 
 @dataclass
@@ -114,12 +142,45 @@ class Session:
     def has_edited_under(self, folder: str) -> bool:
         return any(is_under(path, folder) for path in edited_paths(self.entries + self.subagent_entries))
 
+    def has_command_naming(self, folder: str) -> bool:
+        """Whether a typed slash command names the folder or a path in it, relative to its own working folder."""
+        return any(
+            is_under(str(Path(str(entry.get("cwd", ""))) / token.removeprefix("@")), folder)
+            for entry in self.entries
+            for token in (slash_command_args(entry) or "").split()
+        )
+
     def has_activity_after(self, cutoff: datetime) -> bool:
         return any(parse_time(str(entry["timestamp"])) > cutoff for entry in self.entries if entry.get("timestamp"))
 
     @property
+    def human_message_count(self) -> int:
+        return sum(1 for entry in self.entries if human_text(entry) is not None)
+
+    @property
     def is_trivial(self) -> bool:
-        return sum(1 for entry in self.entries if human_text(entry) is not None) < MIN_HUMAN_MESSAGES
+        return self.human_message_count < MIN_HUMAN_MESSAGES
+
+    @property
+    def has_away_note(self) -> bool:
+        """Whether away mode's own note came with a prompt; text that only quotes the note never counts."""
+        messages = (hook_message(entry) for entry in self.entries)
+        return any(
+            message is not None
+            and message.kind is HookMessageKind.CONTEXT
+            and message.event == AWAY_NOTE_EVENT
+            and AWAY_NOTE_TEXT in message.text
+            for message in messages
+        )
+
+    @property
+    def mark(self) -> SessionMark:
+        if not self.has_away_note:
+            return SessionMark.NORMAL
+        is_background = custom_title(self.entries).startswith(AWAY_NAME_PREFIX)
+        if is_background and self.human_message_count <= MAX_BACKGROUND_HUMAN_MESSAGES:
+            return SessionMark.BACKGROUND_AWAY
+        return SessionMark.AWAY
 
 
 def subagent_transcripts(transcript: Path) -> list[Path]:
@@ -135,7 +196,8 @@ def describe_subagent(subagent: Path) -> str:
 
 
 def outline_lines(transcript: Path, view: OutlineView) -> list[str]:
-    return [line.text for line in SessionOutliner().outline(read_entries(transcript)) if view.keeps(line)]
+    outliner = SessionOutliner(max_tool_input_chars=view.max_tool_input_chars)
+    return [line.text for line in outliner.outline(read_entries(transcript)) if view.keeps(line)]
 
 
 def indent_subagent_line(text: str) -> str:
@@ -257,7 +319,9 @@ def find_task_sessions(root: str, branch: str) -> list[Session]:
 
 
 def find_change_sessions(folder: str) -> list[Session]:
-    return [session for session in load_sessions() if session.has_edited_under(folder)]
+    return [
+        session for session in load_sessions() if session.has_edited_under(folder) or session.has_command_naming(folder)
+    ]
 
 
 def find_recent_sessions(cutoff: datetime) -> list[Session]:
@@ -265,7 +329,11 @@ def find_recent_sessions(cutoff: datetime) -> list[Session]:
     sessions = sorted(
         (Session.load(transcript) for transcript in recent_transcripts), key=lambda session: session.start
     )
-    return [session for session in sessions if session.has_activity_after(cutoff) and not session.is_trivial]
+    return [
+        session
+        for session in sessions
+        if session.has_activity_after(cutoff) and (session.mark is not SessionMark.NORMAL or not session.is_trivial)
+    ]
 
 
 def last_written(transcript: Path) -> datetime:
@@ -286,7 +354,8 @@ def absolute_path(value: str) -> str:
 
 def print_sessions(sessions: list[Session]) -> None:
     for session in sessions:
-        print(f"{session.transcript.stem}\t{session.start}\t{session.start_folder}\t{session.transcript}")
+        fields = [session.transcript.stem, session.start, session.start_folder, str(session.transcript), session.mark]
+        print("\t".join(fields))
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -302,7 +371,11 @@ def parse_arguments() -> argparse.Namespace:
     outline_parser = commands.add_parser("outline")
     outline_parser.add_argument("--out", type=Path, required=True)
     outline_parser.add_argument(
-        "--view", type=OutlineView, choices=list(OutlineView), default=OutlineView.FULL, metavar="{full,human,harness}"
+        "--view",
+        type=OutlineView,
+        choices=list(OutlineView),
+        default=OutlineView.FULL,
+        metavar="{full,human,harness,away}",
     )
     outline_parser.add_argument("transcripts", type=Path, nargs="+")
     signals_parser = commands.add_parser("signals")

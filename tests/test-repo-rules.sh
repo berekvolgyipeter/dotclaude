@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked
-# entry is named in README.md, every linked entry is installed in ~/.claude/, every review agent runs the read-only
-# guard, each design smell is defined in one file, the commit message rules are defined in one file, and so are the
-# per-repo change-folder file names, the rule for deciding alone on sorted findings, the project-instruction folders,
-# the default-branch lookup, the rule for when a project's instructions win and what to run for a missing lint or test
-# target.
+# Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked entry
+# is named in README.md, every linked entry is installed in ~/.claude/, every review agent runs the read-only guard,
+# every stage skill runs the away check for its own stage, the settings deny Claude's file tools the away marker folder
+# and run the /away switch, the away line, the away answer and the away guard, each design smell is defined in one file,
+# the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
+# deciding alone on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a
+# project's instructions win and what to run for a missing lint or test target.
 
 set -uo pipefail
 
@@ -50,6 +51,32 @@ for f in "$REPO_DIR"/agents/review/review-*.md; do
   grep -q 'command: "bash $HOME/.claude/hooks/review-read-only.sh"' "$f" || unguarded+="${f#"$REPO_DIR"/} "
 done
 check "every review agent runs the read-only guard" "$unguarded"
+
+# Each stage of the change workflow ends its replies through the away check for its own stage.
+unwired=""
+for stage in design-change write-plan implement validate; do
+  f="$REPO_DIR/skills/$stage/SKILL.md"
+  # shellcheck disable=SC2016  # the skill file names $HOME literally
+  grep -q "command: \"bash \$HOME/.claude/hooks/away.sh check $stage\"" "$f" || unwired+="$stage "
+done
+check "every stage skill wires the away check for its own stage" "$unwired"
+
+away_denied=""
+jq -e '.permissions.deny | index("Edit(~/.claude/away/**)")' "$REPO_DIR/settings.json" >/dev/null ||
+  away_denied="settings.json does not deny Edit(~/.claude/away/**)"
+check "Claude's file tools are denied the away marker folder" "$away_denied"
+
+away_hooks=""
+jq -e '.hooks.UserPromptExpansion[] | select(.matcher == "away") | .hooks[]
+  | select((.command // "") | endswith("away.sh switch"))' "$REPO_DIR/settings.json" >/dev/null ||
+  away_hooks+="no away.sh switch on UserPromptExpansion matching away; "
+jq -e '.hooks.UserPromptSubmit[].hooks[] | select((.command // "") | endswith("away.sh signal"))' \
+  "$REPO_DIR/settings.json" >/dev/null || away_hooks+="no away.sh signal on UserPromptSubmit; "
+jq -e '.hooks.Stop[].hooks[] | select((.command // "") | endswith("away.sh answer"))' \
+  "$REPO_DIR/settings.json" >/dev/null || away_hooks+="no away.sh answer on Stop; "
+jq -e '.hooks.PermissionRequest[].hooks[] | select((.command // "") | endswith("away.sh guard"))' \
+  "$REPO_DIR/settings.json" >/dev/null || away_hooks+="no away.sh guard on PermissionRequest"
+check "settings run the /away switch, the away line, the away answer and the away guard" "$away_hooks"
 
 # The guide defines a smell as a "- **Name** —" item; no other file may, bulleted or numbered. Naming one in prose is
 # fine.

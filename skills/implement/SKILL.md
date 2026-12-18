@@ -2,6 +2,12 @@
 name: implement
 description: Implement a plan, a change settled in the conversation, or a short instruction test-first — load the context, sequence the work, build via the tdd red-green loop, test, review, and verify against the goal. Use for a change that warrants a review and a final check against its goal; for a single behavior or bug, use tdd.
 argument-hint: "[@plan-file | @change-folder | instruction]"
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/away.sh check implement"
+          timeout: 60
 ---
 
 # Implement
@@ -13,6 +19,8 @@ $ARGUMENTS
 </request>
 
 Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user something or report to them.
+
+While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ## 1. Pick the Input
 
@@ -98,4 +106,4 @@ Review at most twice, so the review cannot loop.
 - Confirm each agreed behavior is covered by a test at its seam.
 - Confirm each item the plan deferred to implementation got an answer.
 - With a plan, close its Execution Record with a `Complete` entry: the final test and lint results, and whether the goal is reached.
-- Report to the user whether the goal is reached, any untested seams with their recommended tests, the review findings left unfixed, the other recorded calls with the costliest-if-wrong first, and anything left for them to do. End the report with "Run `validate` next" — it checks the change against its goal independently and runs it for real.
+- Report to the user whether the goal is reached, any untested seams with their recommended tests, the review findings left unfixed, the other recorded calls with the costliest-if-wrong first, and anything left for them to do. End the report with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says — `validate` checks the change against its goal independently and runs it for real.

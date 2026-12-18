@@ -4,6 +4,12 @@ description: Write an implementation plan from a change folder's design, the cur
 argument-hint: "[feature description | @change-folder]"
 effort: max
 model: opus
+hooks:
+  Stop:
+    - hooks:
+        - type: command
+          command: "bash $HOME/.claude/hooks/away.sh check write-plan"
+          timeout: 60
 ---
 
 # Write Plan
@@ -15,6 +21,8 @@ $ARGUMENTS
 </request>
 
 Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user something or report to them.
+
+While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ## Step 1 — Pick the Input
 
@@ -69,4 +77,4 @@ Check the draft and fix every issue in place before saving:
 
 ## Step 6 — Save
 
-Save the plan with the Write tool, under the plan's file name from the Change folder section of `~/.claude/shared/planning-context.md`, in the change folder of the design it builds on, or else in a new change folder named as that section says. Report the saved path.
+Save the plan with the Write tool, under the plan's file name from the Change folder section of `~/.claude/shared/planning-context.md`, in the change folder of the design it builds on, or else in a new change folder named as that section says. Report the saved path, and end the reply with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says.

@@ -1,6 +1,6 @@
 #!/bin/bash
-# SessionStart: on a fresh start, once no full retro report is dated within the reminder interval, have Claude open
-# its first reply with the reminder.
+# SessionStart: on a fresh start, once no full retro report is dated within the reminder interval, show the developer
+# the reminder.
 # DOTCLAUDE_RETRO_REMINDER_DAYS sets the interval (default 7); 0 turns the reminder off.
 
 set -euo pipefail
@@ -21,10 +21,5 @@ if [[ "$days" =~ ^[0-9]+$ ]]; then
 fi
 
 REMINDER="A harness retro is due: /retro full"
-jq -cn --arg reminder "$REMINDER" '{
-  hookSpecificOutput: {
-    hookEventName: "SessionStart",
-    additionalContext: ("Open your first reply with this line, as is, then answer as usual: " + $reminder)
-  },
-  systemMessage: $reminder
-}'
+# Shown to the developer only: Claude has nothing to do with it.
+jq -cn --arg reminder "$REMINDER" '{systemMessage: $reminder}'
