@@ -254,7 +254,7 @@ Shared permissions, preferences, and security posture. Built for auto mode: the 
 - **Whole-history rewrites need your OK** — they prompt; routine local git work is left to auto mode.
 - **Remote changes need your OK** — pushes and forge writes prompt; forge deletions are denied; reads run freely. In auto mode, opening MRs/PRs and routine collaboration on them (editing the description, commenting, replying to and resolving discussions) runs without a prompt, while forge configuration changes stay blocked.
 - **Settings changes need your OK** — Claude's edits to a settings file prompt, and auto mode blocks settings changes made any other way.
-- **The machine stays untouched** — system settings, services, shell config, and package installs outside the project prompt or are denied.
+- **The machine stays untouched** — the sandbox blocks system settings, services, and package installs outside the project, and shell config edits are denied.
 - **Edits stay in the current repo** — a rule tells Claude to ask before changing another repo, and the sandbox keeps most shell commands from writing outside the working directories; no setting blocks Claude's own file edits there.
 - **No phoning home** — telemetry and error reporting are off.
 - **Docker is the exception** — it runs outside the sandbox and only auto mode judges it, so a container can reach secrets and the machine that the lines above keep from Claude.
