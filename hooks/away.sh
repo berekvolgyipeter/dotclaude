@@ -2,13 +2,15 @@
 # Away mode: a per-session switch that says the developer is not at the computer. Every mode reads the hook's JSON on
 # stdin, and exit 0 with no output always means "do nothing".
 #   switch (UserPromptExpansion on /away): no argument → on for this session; `off` → off; anything else is refused.
-#   signal (UserPromptSubmit): while away, has Claude open its reply with the away line.
+#   signal (UserPromptSubmit): while away, shows the developer the away line and tells Claude that away mode is on.
 #   check <stage> (Stop, in a stage skill): while away in an auto-mode session, a reply ending with the stage's own
 #   next-step line starts the next stage in a new background session, once per session; any other reply is left to
 #   answer.
 #   answer (Stop): while away, a question is answered with the away message, and anything else but a next-step line
 #   lets the session stop with a note.
 #   guard (PermissionRequest): while away, refuses every permission request and question.
+#   next (UserPromptExpansion on /away-next): starts the next-step line the session's last reply ended with as a new
+#   background session with away mode on, as a stage's check does; this session's own away mode is left as it is.
 # DOTCLAUDE_AWAY_MARKER_DAYS sets how many days an untouched marker stays on (default 7);
 # DOTCLAUDE_AWAY_MAX_CONTINUATIONS how many times answer continues one session (default 20).
 
@@ -106,7 +108,9 @@ will not start the next stage by itself."
 
 signal() {
   live_marker >/dev/null || exit 0
-  context UserPromptSubmit "Open your reply with this line, as is, then answer as usual: $AWAY_LINE"
+  # The line is for the developer only; Claude gets a quiet note instead, so its replies stay free of it.
+  context UserPromptSubmit "Away mode is on: follow ~/.claude/shared/away-mode.md." |
+    jq -c --arg line "$AWAY_LINE" '. + {systemMessage: $line}'
 }
 
 # The Next-step line section's table rows, as "<stage>|<template>": the template is the line's first code span,
@@ -138,11 +142,40 @@ own_folder() {
   [ "${1#* }" = "<change folder>" ] && [[ $2 =~ ^"$command "([^[:space:]]+)$ ]] && echo "${BASH_REMATCH[1]}"
 }
 
-# The last non-blank line of the reply, trimmed, with backticks around it dropped.
-last_line() {
+# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped.
+last_line_of() {
   # shellcheck disable=SC2016  # the backticks are the characters to drop
-  jq -r '.last_assistant_message // empty' <<<"$INPUT" | tr -d '\r' | awk 'NF { line = $0 } END { print line }' |
-    sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
+  tr -d '\r' | awk 'NF { line = $0 } END { print line }' | sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
+}
+
+# The last non-blank line of the reply that just ended.
+last_line() {
+  jq -r '.last_assistant_message // empty' <<<"$INPUT" | last_line_of
+}
+
+# The text of the main session's last reply in its transcript; subagents' replies and tool calls are skipped.
+last_reply_text() {
+  local transcript
+  transcript=$(jq -r '.transcript_path // empty' <<<"$INPUT")
+  [ -f "$transcript" ] || return 0
+  jq -Rr 'fromjson? | select(.type == "assistant" and (.isSidechain | not)) | .message.content
+    | [if type == "array" then .[] | select(.type == "text") | .text else tostring end] | join("\n")
+    | select(test("\\S")) | @json' "$transcript" | tail -n 1 | jq -r '. // empty'
+}
+
+# stage_folder <line> — the change folder a next-step line names, when it has the form of its stage's line
+stage_folder() {
+  local template
+  template=$(stage_table | awk -F'|' -v command="${1%% *}" '{ split($2, word, " ") } word[1] == command \
+    { print $2; exit }')
+  [ -n "$template" ] && own_folder "$template" "$1"
+}
+
+# folder_path <folder> <project> — the change folder's path, relative ones taken from the project folder
+folder_path() {
+  local path="${1#@}"
+  [[ $path == /* ]] || path="$2/$path"
+  echo "$path"
 }
 
 # note <text> — lets the session stop and tells the developer why away mode did not carry on
@@ -150,24 +183,28 @@ note() {
   jq -cn --arg m "Away mode: $1" '{systemMessage: $m}'
 }
 
-# hand_over <marker> <line> <folder> <project> — starts the line as a new background session in the project folder,
-# with away mode on for it; once per session, whichever copy of the check claims it first.
+# hand_over <claim> <line> <folder> <project> — starts the line as a new background session in the project folder,
+# with away mode on for it, and prints its name; only whichever caller creates the claim folder first. Fails with 1
+# when the claim was already taken, and with 2, releasing the claim, when the session could not be started.
 hand_over() {
-  local dir="$1" line="$2" folder="$3" project="$4" name output id
-  mkdir "$dir/handed-over" 2>/dev/null || return 0
+  local claim="$1" line="$2" folder="$3" project="$4" name output id
+  mkdir -p "$(dirname "$claim")" && mkdir "$claim" 2>/dev/null || return 1
   folder="${folder%/}"
+  # "Away: <stage> - <change folder without its number>", e.g. "Away: implement - away mode".
   name="${line%% *}"
-  name="${folder##*/}-${name#/}"
+  folder="${folder##*/}"
+  [[ "$folder" =~ ^[0-9]+-(.+)$ ]] && folder="${BASH_REMATCH[1]}"
+  name="Away: ${name#/} - ${folder//-/ }"
   output=$(cd "$project" && claude --bg --permission-mode auto --name "$name" \
     --settings '{"worktree":{"bgIsolation":"none"}}' "$line" 2>&1 </dev/null)
   id=$(LC_ALL=C sed -n 's/.*backgrounded · \([A-Za-z0-9-]\{8\}\) · .*/\1/p' <<<"$output" | head -n 1)
   if [ -z "$id" ]; then
-    note "could not start the next stage ($line); type the reply's last line to start it."
-    return 0
+    rm -rf "$claim"
+    return 2
   fi
   mkdir -p "$AWAY_DIR/$id"
-  printf 'line: %s\nsession: %s\nname: %s\nat: %s\n' "$line" "$id" "$name" "$(date '+%F %T')" \
-    >"$dir/handed-over/record"
+  printf 'line: %s\nsession: %s\nname: %s\nat: %s\n' "$line" "$id" "$name" "$(date '+%F %T')" >"$claim/record"
+  echo "$name"
 }
 
 # The small model's verdict on the reply: question or stuck; fails when the call fails.
@@ -184,7 +221,7 @@ block() {
 }
 
 check() {
-  local stage="$1" dir template line command project folder path
+  local stage="$1" dir template line command project folder
   dir=$(live_marker) || exit 0
   template=$(stage_template "$stage") || exit 0
   line=$(last_line)
@@ -198,9 +235,7 @@ check() {
       exit 0
     }
     project="${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$INPUT")}"
-    path="${folder#@}"
-    [[ $path == /* ]] || path="$project/$path"
-    if [ ! -d "$path" ]; then
+    if [ ! -d "$(folder_path "$folder" "$project")" ]; then
       note "did not start the next stage ($line): the change folder does not exist."
       exit 0
     fi
@@ -220,8 +255,52 @@ check() {
 its last line, alone: $line"
       exit 0
     fi
-    hand_over "$dir" "$line" "$folder" "$project"
+    hand_over "$dir/handed-over" "$line" "$folder" "$project" >/dev/null
+    [ $? != 2 ] || note "could not start the next stage ($line); type the reply's last line to start it."
   fi
+}
+
+next() {
+  local id args line folder project dir claim name status
+  id=$(jq -r '.session_id // empty' <<<"$INPUT")
+  [[ $id =~ ^[A-Za-z0-9-]{8} ]] || exit 0
+  prune
+  args=$(jq -r '.command_args // empty' <<<"$INPUT" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
+  [ -z "$args" ] || { block "Usage: /away-next"; exit 0; }
+  # The next stage runs in auto mode, so it is started only from a session the developer already runs in auto mode.
+  if [ "$(jq -r '.permission_mode // empty' <<<"$INPUT")" != auto ]; then
+    block "Away mode: did not start the next stage: this session is not in auto mode."
+    exit 0
+  fi
+  line=$(last_reply_text | last_line_of)
+  if ! is_next_step_line "$line"; then
+    block "Away mode: did not start a next stage: the last reply did not end with a next-step line."
+    exit 0
+  fi
+  folder=$(stage_folder "$line") || {
+    block "Away mode: did not start the next stage ($line): only a line naming one change folder is started."
+    exit 0
+  }
+  project="${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$INPUT")}"
+  if [ ! -d "$(folder_path "$folder" "$project")" ]; then
+    block "Away mode: did not start the next stage ($line): the change folder does not exist."
+    exit 0
+  fi
+  # While away, the stage's own check and /away-next share one claim, so only one of them starts the next stage.
+  # Otherwise one start per reply's line, however often /away-next is typed after it.
+  if dir=$(live_marker); then
+    claim="$dir/handed-over"
+  else
+    claim="$AWAY_DIR/next-${id:0:8}/$(printf '%s' "$line" | cksum | tr -d ' ')"
+  fi
+  name=$(hand_over "$claim" "$line" "$folder" "$project")
+  status=$?
+  case "$status" in
+    0) context UserPromptExpansion "Away mode started $line as a new background session, \"$name\", with away mode \
+on for it. Away mode in this session did not change." ;;
+    1) block "Away mode: did not start the next stage ($line): this session already started it." ;;
+    *) block "Away mode: could not start the next stage ($line); type /away-next again, or the line itself." ;;
+  esac
 }
 
 answer() {
@@ -268,8 +347,9 @@ case "${1:-}" in
   guard) guard ;;
   check) check "${2:-}" ;;
   answer) answer ;;
+  next) next ;;
   *)
-    echo "usage: away.sh switch|signal|guard|answer|check <stage>" >&2
+    echo "usage: away.sh switch|signal|guard|answer|next|check <stage>" >&2
     exit 1
     ;;
 esac

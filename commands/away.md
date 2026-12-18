@@ -4,6 +4,6 @@ disable-model-invocation: true
 argument-hint: "[off]"
 ---
 
-Reply with only the away switch's note from this prompt's context, without the away line. If there is no note, reply that away mode did not change.
+Reply with only the away switch's note about this session from this prompt's context, not the note to follow the away rule. If there is no note, reply that away mode did not change.
 
 While away mode is on, follow `~/.claude/shared/away-mode.md`.

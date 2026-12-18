@@ -11,6 +11,7 @@ Runs on Python 3.9+ with the standard library only.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
@@ -20,6 +21,7 @@ KEY_INPUT_FIELDS = ("command", "file_path", "notebook_path", "pattern", "skill",
 MAX_HUMAN_CHARS = 4000
 MAX_REPLY_CHARS = 2000
 MAX_TOOL_INPUT_CHARS = 200
+AWAY_VIEW_MAX_TOOL_INPUT_CHARS = 4000
 MAX_FAILURE_CHARS = 300
 EDITING_TOOLS = ("Edit", "Write", "NotebookEdit")
 USER_ENTRY = "user"
@@ -57,6 +59,13 @@ USER_REJECT_SOURCE = "user_reject"
 USER_PERMISSION_SOURCES = ("user_temporary", "user_permanent", USER_REJECT_SOURCE)
 USER_REJECTED_DENIAL = "user-rejected"
 REJECTION_REASON_MARKER = "The user provided the following reason for the rejection:"
+CUSTOM_TITLE_ENTRY = "custom-title"
+COMMAND_ARGS_PATTERN = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
+HOOK_ATTACHMENT_KINDS = {
+    "hook_additional_context": "context",
+    "hook_blocking_error": "block",
+    "hook_system_message": "message",
+}
 
 
 class LineKind(str, Enum):
@@ -69,6 +78,20 @@ class LineKind(str, Enum):
     DENIED = "denied"
     SANDBOX = "sandbox"
     INTERRUPTED = "interrupted"
+    HOOK = "hook"
+
+
+class HookMessageKind(str, Enum):
+    """What a hook's message is, keyed by the attachment type Claude Code stores it as."""
+
+    CONTEXT = "context"
+    BLOCK = "block"
+    MESSAGE = "message"
+
+    @classmethod
+    def from_attachment(cls, attachment_type: str) -> HookMessageKind | None:
+        kind = HOOK_ATTACHMENT_KINDS.get(attachment_type)
+        return cls(kind) if kind else None
 
 
 class Signal(str, Enum):
@@ -129,6 +152,15 @@ class OutlineLine:
 
 
 @dataclass(frozen=True)
+class HookMessage:
+    """A hook's message to the session: text added for Claude, a block of its reply's end, or a note to the human."""
+
+    event: str
+    kind: HookMessageKind
+    text: str
+
+
+@dataclass(frozen=True)
 class InstructionVersion:
     text: str
     first_seen: str
@@ -138,6 +170,7 @@ class InstructionVersion:
 class SessionOutliner:
     """Turns one transcript's entries into outline lines, remembering each tool call to label its result."""
 
+    max_tool_input_chars: int = MAX_TOOL_INPUT_CHARS
     tool_labels: dict[str, str] = field(default_factory=dict)
     lines: list[OutlineLine] = field(default_factory=list)
     signals: list[Signal] = field(default_factory=list)
@@ -151,7 +184,12 @@ class SessionOutliner:
         time = clock_time(entry)
         content = content_of(entry)
         message = human_text(entry)
-        if message is not None:
+        hook = hook_message(entry)
+        if hook is not None:
+            hook_text = indent_continuation(shorten(hook.text, MAX_REPLY_CHARS))
+            text = f"[{time}] HOOK {hook.event} {hook.kind.value}: {hook_text}"
+            self.lines.append(OutlineLine(LineKind.HOOK, text))
+        elif message is not None:
             text = f"[{time}] HUMAN: {indent_continuation(shorten(message, MAX_HUMAN_CHARS))}"
             self.lines.append(OutlineLine(LineKind.HUMAN, text))
         elif is_interruption(entry):
@@ -168,7 +206,7 @@ class SessionOutliner:
             text = f"[{time}] CLAUDE ({len(reply)} chars): {indent_continuation(shorten(reply, MAX_REPLY_CHARS))}"
             self.lines.append(OutlineLine(LineKind.REPLY, text))
         for block in tool_use_blocks(content):
-            label = label_tool_call(block)
+            label = label_tool_call(block, self.max_tool_input_chars)
             self.tool_labels[block.get("id", "")] = label
             self.lines.append(OutlineLine(LineKind.TOOL, f"[{time}] TOOL {label}", tool_name=block.get("name", "")))
 
@@ -260,6 +298,32 @@ def human_text(entry: dict) -> str | None:
     )
 
 
+def hook_message(entry: dict) -> HookMessage | None:
+    """The hook message an attachment entry holds, else None."""
+    attachment = entry.get("attachment") or {}
+    kind = HookMessageKind.from_attachment(str(attachment.get("type", "")))
+    if entry.get("type") != ATTACHMENT_ENTRY or kind is None:
+        return None
+    if kind is HookMessageKind.BLOCK:
+        text = str((attachment.get("blockingError") or {}).get("blockingError", ""))
+    else:
+        content = attachment.get("content") or ""
+        text = content if isinstance(content, str) else "\n".join(str(part) for part in content)
+    return HookMessage(event=str(attachment.get("hookEvent", "")), kind=kind, text=text)
+
+
+def slash_command_args(entry: dict) -> str | None:
+    """The arguments of a slash command the human typed, else None."""
+    match = COMMAND_ARGS_PATTERN.search(human_text(entry) or "")
+    return match.group(1) if match else None
+
+
+def custom_title(entries: list[dict]) -> str:
+    """The session's latest custom name, empty when nobody named it."""
+    titles = [str(entry.get("customTitle", "")) for entry in entries if entry.get("type") == CUSTOM_TITLE_ENTRY]
+    return titles[-1] if titles else ""
+
+
 def is_turn_start(entry: dict) -> bool:
     """Whether the entry starts a turn: a non-meta user entry that is not only tool results."""
     if entry.get("type") != USER_ENTRY or entry.get("isMeta"):
@@ -304,7 +368,7 @@ def single_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def label_tool_call(block: dict) -> str:
+def label_tool_call(block: dict, max_input_chars: int) -> str:
     name = block.get("name", "?")
     tool_input = block.get("input") or {}
     if name == "Agent":
@@ -312,7 +376,7 @@ def label_tool_call(block: dict) -> str:
         return f"Agent: {single_line(agent_type)} — {single_line(tool_input.get('description', ''))}"
     key_input = next((tool_input[key] for key in KEY_INPUT_FIELDS if key in tool_input), None)
     detail = str(key_input) if key_input is not None else json.dumps(tool_input)
-    return f"{name}: {shorten(single_line(detail), MAX_TOOL_INPUT_CHARS)}"
+    return f"{name}: {shorten(single_line(detail), max_input_chars)}"
 
 
 def edited_paths(entries: list[dict]) -> list[str]:

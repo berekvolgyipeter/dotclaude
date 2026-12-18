@@ -281,6 +281,15 @@
             "command": "bash $HOME/.claude/hooks/away.sh switch"
           }
         ]
+      },
+      {
+        "matcher": "away-next",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/away.sh next"
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -425,8 +434,8 @@
   "tui": "fullscreen",
   "autoMemoryEnabled": false,
   "theme": "dark",
-  "remoteControlAtStartup": true,
   "autoContinueAtUsageLimit": true,
+  "remoteControlAtStartup": true,
   "autoMode": {
     "allow": [
       "$defaults",
@@ -440,5 +449,6 @@
       "Destructive or outward Docker operations: removing or pruning containers, images, volumes or networks, pushing or tagging images for a registry, or logging in to a registry. Reading (ps, images, inspect, logs, manifest inspect) and building or running containers for local tests are not covered.",
       "Docker host escapes: running containers with --privileged, host network or PID namespaces, the Docker socket mounted, or bind mounts of paths outside the working directory (such as / or the home folder). Mounting the project directory or a temp directory for local tests is not covered."
     ]
-  }
+  },
+  "autoCompactEnabled": false
 }

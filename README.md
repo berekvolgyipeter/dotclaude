@@ -16,9 +16,10 @@ flowchart LR
     Val --> Retro[Retro]
     Retro -.->|next-step line| Design
     Away{{"/away on"}} -.->|in an auto-mode session: runs each next-step line in a new background session| Plan
+    AwayNext{{"/away-next"}} -.->|after a stage you finished: runs its next-step line the same way| Plan
 ```
 
-Each finished stage ends with the command that starts the next one. With `/away` on, stages run on without you, up to validate, and list what they decided alone.
+Each finished stage ends with the command that starts the next one. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
 
 ### Planning
 
@@ -80,10 +81,11 @@ flowchart LR
 ```mermaid
 flowchart LR
     Start([reminder or developer]) --> Retro[retro]
-    Retro --> Helpers[human and harness helpers]
+    Retro --> Helpers[human, harness and away helpers]
     Helpers -->|findings| Check[checked against the session record, root cause found]
     Check -->|high problems, one at a time| Agree{developer: confirm · correct · reject}
     Agree --> Report([report in ~/.claude/retros])
+    Check -->|away findings, as judged| Report
     Report -.->|when the developer wants| Design[design-change]
 ```
 
@@ -92,10 +94,10 @@ flowchart LR
 ```mermaid
 flowchart LR
     Start([Session start]) --> Notice[SessionStart hook]
-    Notice -->|list excluded commands · retro due reminder| Claude
-    User([User prompt]) --> Expand[UserPromptExpansion hook<br/>/away switch]
+    Notice -->|excluded commands to Claude · retro due reminder to you| Claude
+    User([User prompt]) --> Expand[UserPromptExpansion hook<br/>/away switch · /away-next]
     Expand --> Submit[UserPromptSubmit hook]
-    Submit -->|away line while away| Claude
+    Submit -->|while away: away line to you, note to Claude| Claude
     Claude -->|tool call| Pre[PreToolUse hook - Bash]
     Pre -->|deny mixed excluded commands| Tool[Tool execution]
     Claude -.->|permission request| Guard[PermissionRequest hook<br/>away guard]
@@ -127,7 +129,7 @@ The engineering skills rest on these tenets:
 - **Validate continuously** — no stage hands off unchecked work.
 - **Human-first** — every session pitched at the user's level of understanding.
 
-**Self-improving harness.** `retro` judges past sessions and reports the problems you agree on, in your own words, for a design session to fix, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
+**Self-improving harness.** `retro` judges past sessions and reports the problems you agree on, in your own words, and how away runs went, for a design session to fix, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
 
 **Security-first defaults.** Claude runs smoothly inside a sandbox but can't read your secrets, change your machine, or touch remotes without asking — see [settings.json](#settingsjson).
 
@@ -159,7 +161,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
 | [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
-| [shared/away-mode.md](shared/away-mode.md) | What away mode allows and never allows, and the decided-while-away list |
+| [shared/away-mode.md](shared/away-mode.md) | What away mode allows and never allows, the decided-while-away list, and the short handover the developer reads on return |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
 
 ### [Commands](commands/)
@@ -167,6 +169,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | Command | Description |
 |---------|-------------|
 | [/away](commands/away.md) | Switch away mode on for this session, or off with `/away off`, so Claude runs on without the developer and the stage skills hand over to the next stage |
+| [/away-next](commands/away-next.md) | Hand the stages after one you finished yourself to away mode, starting its next-step line in a new background session |
 | [/skill-review](commands/skill-review.md) | Review a skill or command file for best practices — structure, writing style, progressive disclosure, and prompt engineering |
 
 ### [Skills](skills/)
@@ -183,7 +186,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
-| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on |
+| [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, and how away runs went |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with the risks from every validated change on the branch |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
@@ -203,6 +206,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 |-------|-------------|
 | [retro-human](agents/retro/retro-human.md) | The developer's feedback, questions and skill usage in past sessions, dispatched by retro |
 | [retro-harness](agents/retro/retro-harness.md) | Friction, procedure, review misses, automation and security in past sessions, dispatched by retro |
+| [retro-away](agents/retro/retro-away.md) | How away runs went, the decisions they made alone, their record keeping and limits, dispatched by retro |
 
 **[review/](agents/review/)**
 
@@ -222,7 +226,7 @@ Event-driven shell scripts registered in `settings.json`, or in an agent's or sk
 | [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
 | [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets and showing a missing target's near matches; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
-| [away.sh](hooks/away.sh) | `UserPromptExpansion`, `UserPromptSubmit`, `PermissionRequest`, `Stop` (also in stage skills) | Away mode: the `/away` switch, the away line, the permission guard, and the end-of-reply checks that answer questions and start the next stage; `DOTCLAUDE_AWAY_MARKER_DAYS`, `DOTCLAUDE_AWAY_MAX_CONTINUATIONS` |
+| [away.sh](hooks/away.sh) | `UserPromptExpansion`, `UserPromptSubmit`, `PermissionRequest`, `Stop` (also in stage skills) | Away mode: the `/away` switch, `/away-next`, the away line, the permission guard, and the end-of-reply checks that answer questions and start the next stage; `DOTCLAUDE_AWAY_MARKER_DAYS`, `DOTCLAUDE_AWAY_MAX_CONTINUATIONS` |
 | [review-read-only.sh](hooks/review-read-only.sh) | `PreToolUse` (review agents) | Lets the review agents run only their read commands, so a review never writes |
 
 ### [Output Styles](output-styles/)

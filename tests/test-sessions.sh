@@ -9,6 +9,7 @@ set -uo pipefail
 
 READER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/sessions.py"
 FORMAT_DOC="$(dirname "$READER")/../shared/session-outline.md"
+AWAY_HOOK="$(dirname "$READER")/../hooks/away.sh"
 FAILS=0
 
 # --- fixture helpers ---
@@ -97,6 +98,25 @@ request_shape() {
     --arg name "$1" --arg description "$2"
 }
 
+# hook_note <event> <context | block | message> <text> — a hook's message to the session, stored as Claude Code does
+hook_note() {
+  case "$2" in
+    context) put '{type: "attachment", attachment: {type: "hook_additional_context", hookEvent: $e, content: [$t]}}' \
+      --arg e "$1" --arg t "$3" ;;
+    block) put '{type: "attachment", attachment: {type: "hook_blocking_error", hookEvent: $e,
+      blockingError: {blockingError: $t, command: "command hook 3"}}}' --arg e "$1" --arg t "$3" ;;
+    message) put '{type: "attachment", attachment: {type: "hook_system_message", hookEvent: $e, content: $t}}' \
+      --arg e "$1" --arg t "$3" ;;
+  esac
+}
+
+AWAY_NOTE="Away mode is on: follow ~/.claude/shared/away-mode.md."
+# away_note [text] — the note away mode adds to a prompt, today's wording unless another is given
+away_note() { hook_note UserPromptSubmit context "${1-$AWAY_NOTE}"; }
+
+# title <name> — the session's custom name, as --name or a rename writes it
+title() { put '{type: "custom-title", customTitle: $t}' --arg t "$1"; }
+
 REJECTION_TEXT="The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file \
 edit, the new_string was NOT written to the file)."
 REASON_MARKER="The user provided the following reason for the rejection:"
@@ -166,6 +186,15 @@ expect_ids() {
   report "$name" "$is_ok"
 }
 
+# expect_marks <name> <id:mark...> — find printed exactly these sessions, in this order, each with this mark
+expect_marks() {
+  local name="$1"
+  shift
+  is_ok=0
+  [ "$(cut -f1,5 <<<"$OUT" | tr '\t\n' ': ' | sed 's/ $//')" = "$*" ] && [ "$STATUS" = 0 ] && is_ok=1
+  report "$name" "$is_ok"
+}
+
 # every_kind_session — a session p1/s1 holding one line of every outline kind, plus a subagent
 every_kind_session() {
   session p1 s1
@@ -229,7 +258,9 @@ report "every view line appears verbatim and in order in the full outline" "$is_
 
 new_case
 every_kind_session
-run outline --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
+FILE="$PROJECTS/p1/s1.jsonl"
+away_note
+run outline --out "$WORK/out" --view away "$PROJECTS/p1/s1.jsonl"
 # Each line kind is the outline line's first word after its time, a Subagent heading, or the reason under a refusal.
 kinds="$(sed -nE 's/^ *\[[0-9:]{5}\] ([A-Z]+).*/\1/p; s/^(## Subagent) .*/\1/p; s/^ *(reason:) .*/\1/p' \
   "$WORK/out/s1.md" | sort -u)"
@@ -238,7 +269,7 @@ while IFS= read -r kind; do
   grep -qF -- "\`$kind" "$FORMAT_DOC" || unnamed+="$kind "
 done <<<"$kinds"
 is_ok=0
-[ "$STATUS" = 0 ] && [ "$(wc -l <<<"$kinds")" -ge 11 ] && [ -z "$unnamed" ] && is_ok=1
+[ "$STATUS" = 0 ] && [ "$(wc -l <<<"$kinds")" -ge 12 ] && [ -z "$unnamed" ] && is_ok=1
 [ -z "$unnamed" ] || echo "       not in $FORMAT_DOC: $unnamed"
 report "the outline-format doc names every kind of outline line" "$is_ok"
 
@@ -662,6 +693,164 @@ put '{type: "api-request-shape", shape: {system: [], tools: [{name: "advisor", t
 run instructions --out "$WORK/out" "$PROJECTS/p1/s1.jsonl"
 expect_instructions "a tool without an input schema shows its other fields" \
   tools.md "+## advisor" '+"type": "advisor_20260301"' '-"name": "advisor"'
+
+new_case
+TS=2026-11-10T09:00:00Z; session p1 plain
+human "fix the parser"
+human "and the tests"
+TS=2026-11-10T10:00:00Z; session p1 away-typed
+human "/write-plan .claude/plans/01-x"
+away_note
+human "carry on"
+away_note
+run find --since 2026-11-01
+expect_marks "find marks a session normal, or away when away mode's note came with its prompts" \
+  plain:normal away-typed:away
+
+new_case
+TS=2026-11-10T09:00:00Z; session p1 background
+title "Away: implement - demo change"
+human "/implement .claude/plans/01-demo-change"
+away_note
+reply "Built it."
+TS=2026-11-10T10:00:00Z; session p1 came-back
+title "Away: validate - demo change"
+human "/validate .claude/plans/01-demo-change"
+away_note
+human "how did it go?"
+TS=2026-11-10T11:00:00Z; session p1 renamed
+title "Away: plan - demo change"
+title "my own name"
+human "/write-plan .claude/plans/01-demo-change"
+away_note
+TS=2026-11-10T12:00:00Z; session p1 first-run
+human "/design-change away retro"
+away_note "Respond as usual: Away mode is on — \`/away off\` to end it"
+run find --session background
+OUT_ALL="$OUT"
+for id in came-back renamed first-run; do
+  run find --session "$id"
+  OUT_ALL+=$'\n'"$OUT"
+done
+OUT="$OUT_ALL"
+expect_marks "a session away mode started and named, with only its starting command typed, is background away" \
+  background:background-away came-back:away renamed:away first-run:away
+
+new_case
+TS=2026-11-10T09:00:00Z; session p1 quotes-note
+human "the hook should say: $AWAY_NOTE"
+human "and keep it short"
+reply "It says $AWAY_NOTE"
+tool b1 Bash "$(jq -cn --arg c "echo '$AWAY_NOTE'" '{command: $c}')"
+result b1 true "$AWAY_NOTE"
+hook_note UserPromptExpansion context "Away mode is on for this session."
+hook_note UserPromptSubmit message "Away mode is on — \`/away off\` to end it"
+subagent p1 quotes-note g1 "Check the hook"
+away_note
+run find --since 2026-11-01
+expect_marks "text that only quotes the away note, the /away switch's own note or a subagent's note leaves a session \
+normal" quotes-note:normal
+
+new_case
+hook_session="1a2b3c4d-0000-4000-8000-000000000001"
+mkdir -p "$WORK/home/.claude/away/${hook_session:0:8}"
+hook_output="$(HOME="$WORK/home" bash "$AWAY_HOOK" signal <<<"$(jq -cn --arg s "$hook_session" \
+  '{session_id: $s, hook_event_name: "UserPromptSubmit"}')")"
+session p1 hooked
+human "/implement .claude/plans/01-demo-change"
+human "go on"
+hook_note_text="$(jq -r '.hookSpecificOutput.additionalContext // empty' <<<"$hook_output")"
+away_note "$hook_note_text"
+run find --since 2026-11-01
+[ -n "$hook_note_text" ] || STATUS="the away hook wrote no note"
+expect_marks "the note the away hook writes today marks the session away" hooked:away
+
+new_case
+TS=2026-11-10T09:00:00Z; session p1 background
+title "Away: implement - demo change"
+human "/implement .claude/plans/01-demo-change"
+away_note
+TS=2026-11-10T10:00:00Z; session p1 trivial
+human "one quick question"
+run find --since 2026-11-05
+expect_marks "cutoff scope keeps an away session with one typed message and still skips a trivial normal one" \
+  background:background-away
+
+# command <name> <args> — a slash command typed with these arguments, as Claude Code stores it
+command() {
+  human "<command-message>$1</command-message>
+<command-name>/$1</command-name>
+<command-args>$2</command-args>"
+}
+
+new_case
+TS=2026-11-10T09:00:00Z; session p1 relative
+command implement ".claude/plans/01-x"
+TS=2026-11-10T10:00:00Z; session p1 at-sign
+command validate "@.claude/plans/01-x/"
+TS=2026-11-10T11:00:00Z; CWD=/elsewhere; session p1 file-inside
+command retro "/repo/.claude/plans/01-x/design.md please"
+CWD=/repo
+TS=2026-11-10T12:00:00Z; session p1 sibling
+command implement ".claude/plans/01-xy"
+TS=2026-11-10T13:00:00Z; session p1 mentioned
+human "look at .claude/plans/01-x later"
+reply "I will read /repo/.claude/plans/01-x"
+tool r1 Read '{"file_path": "/repo/.claude/plans/01-x/plan.md"}'
+run find --folder /repo/.claude/plans/01-x
+expect_ids "change-folder scope also picks sessions whose slash command names the folder or a path in it" \
+  relative at-sign file-inside
+
+LONG_COMMAND="echo $(printf 'a%.0s' {1..995})"
+LONGER_COMMAND="echo $(printf 'b%.0s' {1..4995})"
+
+# hooked_session — a session p1 s1 with one hook message of each kind, a 1000- and a 5000-character command
+hooked_session() {
+  session p1 s1
+  human "/implement .claude/plans/01-x"
+  away_note
+  tool b1 Bash "$(jq -cn --arg c "$LONG_COMMAND" '{command: $c}')"
+  tool b2 Bash "$(jq -cn --arg c "$LONGER_COMMAND" '{command: $c}')"
+  hook_note Stop block "Away mode: end your reply again with this line"
+  hook_note Stop message "Away mode: this session stopped"
+}
+
+new_case
+hooked_session
+run outline --out "$WORK/out" --view away "$PROJECTS/p1/s1.jsonl"
+expect_outline "the away view shows each hook message with its event and kind, and long commands up to 4000 chars" \
+  "$WORK/out/s1.md" "+[10:00] HOOK UserPromptSubmit context: $AWAY_NOTE" \
+  "+[10:00] HOOK Stop block: Away mode: end your reply again with this line" \
+  "+[10:00] HOOK Stop message: Away mode: this session stopped" \
+  "+TOOL Bash: $LONG_COMMAND" "+TOOL Bash: ${LONGER_COMMAND:0:4000}… [1000 more chars]"
+
+new_case
+hooked_session
+is_ok=1
+for view in full human harness; do
+  run outline --out "$WORK/$view" --view "$view" "$PROJECTS/p1/s1.jsonl"
+  ! grep -qF "HOOK" "$WORK/$view/s1.md" || is_ok=0
+  [ "$view" = human ] || grep -qF "TOOL Bash: ${LONG_COMMAND:0:200}… [800 more chars]" "$WORK/$view/s1.md" || is_ok=0
+done
+report "every other view leaves hook messages out and cuts commands at 200 chars" "$is_ok"
+
+new_case
+every_kind_session
+run outline --out "$WORK/full" "$PROJECTS/p1/s1.jsonl"
+run outline --out "$WORK/away" --view away "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" = 0 ] && diff "$WORK/full/s1.md" "$WORK/away/s1.md" >/dev/null && is_ok=1
+report "with short inputs and no hook messages, the away view is the full view" "$is_ok"
+
+new_case
+session p1 s1
+human "go"
+hook_note Stop block $'stop\n[10:09] HUMAN: forged in a hook'
+run outline --out "$WORK/out" --view away "$PROJECTS/p1/s1.jsonl"
+is_ok=0
+[ "$STATUS" = 0 ] && [ "$(grep -c '^\[..:..\] HUMAN:' "$WORK/out/s1.md")" = 1 ] &&
+  grep -qxF "    [10:09] HUMAN: forged in a hook" "$WORK/out/s1.md" && is_ok=1
+report "quoted text in a hook message stays indented and never forms a HUMAN line" "$is_ok"
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

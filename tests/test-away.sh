@@ -11,12 +11,12 @@ HOOK="$REPO/hooks/away.sh"
 SESSION="1a2b3c4d-0000-4000-8000-000000000001"
 FAILS=0
 
-# new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo, and the fake claude
+# new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo-change, and the fake claude
 new_case() {
   # The folder's real path, so it compares equal to the folder the fake claude reports.
   WORK="$(mktemp -d "${TMPDIR:-/tmp}/away.XXXXXX")" && WORK="$(cd "$WORK" && pwd -P)" || exit 1
   PROJECT="$WORK/project"
-  CHANGE=".claude/plans/01-demo"
+  CHANGE=".claude/plans/01-demo-change"
   mkdir -p "$WORK/home" "$WORK/bin" "$PROJECT/$CHANGE"
   CLAUDE_LOG="$WORK/claude.log"
   : >"$CLAUDE_LOG"
@@ -111,8 +111,11 @@ is_ok=0
 [ "$STATUS" = 0 ] && [[ "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$OUT")" == *"Away mode is on"* ]] &&
   is_ok=1
 signal
-[ "$is_ok" = 1 ] && [[ "$(jq -r '.hookSpecificOutput.additionalContext' <<<"$OUT")" == *"$AWAY_LINE"* ]] || is_ok=0
-check "/away switches away mode on, and the next prompt gets the away line" "$is_ok"
+[ "$is_ok" = 1 ] && [ "$(jq -r '.systemMessage' <<<"$OUT")" = "$AWAY_LINE" ] &&
+  context_text="$(jq -r '.hookSpecificOutput.additionalContext' <<<"$OUT")" &&
+  [[ "$context_text" == *"Away mode is on"* ]] && [[ "$context_text" != *"$AWAY_LINE"* ]] || is_ok=0
+check "/away switches away mode on; the next prompt shows the developer the away line and tells Claude, \
+which does not repeat the line" "$is_ok"
 
 switch "off"
 is_ok=0
@@ -173,7 +176,7 @@ block_reason() {
 }
 
 # A design reply that is done: its last line is design's next-step line.
-DONE_REPLY=$'The design is confirmed.\n\n/write-plan .claude/plans/01-demo'
+DONE_REPLY=$'The design is confirmed.\n\n/write-plan .claude/plans/01-demo-change'
 
 new_case
 stop design-change "$DONE_REPLY" true
@@ -186,7 +189,7 @@ check "away off: both checks stay silent and never call claude" "$is_ok"
 switch ""
 stop design-change "$DONE_REPLY"
 is_ok=0
-[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"/write-plan .claude/plans/01-demo"* ]] && [ "$(bg_calls)" = 0 ] &&
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"/write-plan .claude/plans/01-demo-change"* ]] && [ "$(bg_calls)" = 0 ] &&
   is_ok=1
 check "own next-step line at a first stop: asks to end with the line again, starts nothing yet" "$is_ok"
 
@@ -194,9 +197,10 @@ stop design-change "$DONE_REPLY" true
 bg_line="$(grep $'\t--bg ' "$CLAUDE_LOG")"
 is_ok=0
 [ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 1 ] && [ "${bg_line%%$'\t'*}" = "$PROJECT" ] &&
-  [[ "$bg_line" == *"--permission-mode auto"* ]] && [[ "$bg_line" == *"--name 01-demo-write-plan"* ]] &&
+  [[ "$bg_line" == *"--permission-mode auto"* ]] && [[ "$bg_line" == *"--name Away: write-plan - demo change"* ]] &&
   [[ "$bg_line" == *'--settings {"worktree":{"bgIsolation":"none"}}'* ]] &&
-  [[ "$bg_line" == *" /write-plan .claude/plans/01-demo" ]] && [ -d "$WORK/home/.claude/away/9f8e7d6c" ] && is_ok=1
+  [[ "$bg_line" == *" /write-plan .claude/plans/01-demo-change" ]] &&
+  [ -d "$WORK/home/.claude/away/9f8e7d6c" ] && is_ok=1
 check "own next-step line at the continued stop after the first: starts the next stage once, in the project, \
 away on for it" "$is_ok"
 
@@ -226,7 +230,7 @@ answer "$DONE_REPLY" true
 is_ok=0
 [ "$STATUS" = 0 ] && [ -z "$OUT" ] && [ ! -s "$CLAUDE_LOG" ] && is_ok=1
 check "the check every session runs leaves a next-step line to the stage's own check" "$is_ok"
-answer $'Done.\n\n/implement .claude/plans/01-demo' true
+answer $'Done.\n\n/implement .claude/plans/01-demo-change' true
 is_ok=0
 [ "$STATUS" = 0 ] && [ -z "$OUT" ] && [ ! -s "$CLAUDE_LOG" ] && is_ok=1
 check "the check every session runs leaves another stage's next-step line alone too" "$is_ok"
@@ -255,10 +259,10 @@ expect_no_hand_over() {
   check "$1" "$is_ok"
 }
 
-for scenario in "design-change|another stage's line|/implement .claude/plans/01-demo|silent" \
-  "validate|validate, which has no next-step line|/validate .claude/plans/01-demo|silent" \
+for scenario in "design-change|another stage's line|/implement .claude/plans/01-demo-change|silent" \
+  "validate|validate, which has no next-step line|/validate .claude/plans/01-demo-change|silent" \
   "design-change|a missing change folder|/write-plan .claude/plans/02-missing|note" \
-  "design-change|a repo-naming line|/write-plan .claude/plans/01-demo api|note" \
+  "design-change|a repo-naming line|/write-plan .claude/plans/01-demo-change api|note" \
   "implement|implement's line without a change folder|/validate|note"; do
   IFS='|' read -r stage name line expected <<<"$scenario"
   new_case
@@ -278,12 +282,15 @@ stop design-change "$DONE_REPLY"
 expect_no_hand_over "a session not in auto mode never starts the next stage" note
 rm -rf "${WORK:?}"
 
-for scenario in "write-plan|/implement .claude/plans/01-demo|01-demo-implement" \
-  "implement|\`/validate .claude/plans/01-demo/\`|01-demo-validate" \
-  "design-change|/write-plan @.claude/plans/01-demo|01-demo-write-plan" \
-  "design-change|/write-plan PROJECT/.claude/plans/01-demo|01-demo-write-plan"; do
+for scenario in "write-plan|/implement .claude/plans/01-demo-change|Away: implement - demo change" \
+  "implement|\`/validate .claude/plans/01-demo-change/\`|Away: validate - demo change" \
+  "design-change|/write-plan @.claude/plans/01-demo-change|Away: write-plan - demo change" \
+  "design-change|/write-plan PROJECT/.claude/plans/01-demo-change|Away: write-plan - demo change" \
+  "design-change|/write-plan .claude/plans/demo-change|Away: write-plan - demo change"; do
   IFS='|' read -r stage line name <<<"$scenario"
   new_case
+  # A change folder without a number keeps its whole name in the session name.
+  mkdir -p "$PROJECT/.claude/plans/demo-change"
   switch ""
   line="${line/PROJECT/$PROJECT}"
   stop "$stage" $'Done.\n\n'"$line"$'\n\n' true
@@ -379,6 +386,108 @@ is_ok=0
 [ "$(model_calls)" = 1 ] && [ "$(cat "$WORK"/out-* | grep -c '"block"')" = 1 ] && is_ok=1
 STATUS=0 OUT="$(cat "$WORK"/out-*)"
 check "two copies of the check on one stop: one model call, one continuation" "$is_ok"
+rm -rf "${WORK:?}"
+
+# --- /away-next: starts the last reply's next-step line in the background, from a session with away mode off ---
+
+# away_next <last reply> [args] — the session's transcript ends with that reply, then the developer types /away-next
+away_next() {
+  local transcript="$WORK/transcript.jsonl"
+  {
+    jq -cn '{type: "assistant", message: {role: "assistant", content: [{type: "text", text: "An earlier reply."}]}}'
+    jq -cn '{type: "user", message: {role: "user", content: "ok"}}'
+    jq -cn --arg t "$1" '{type: "assistant", message: {role: "assistant", content: [
+      {type: "thinking", thinking: "private reasoning"}, {type: "text", text: $t}]}}'
+    jq -cn '{type: "assistant", isSidechain: true, message: {role: "assistant", content: [
+      {type: "text", text: "A subagent reply.\n\n/implement .claude/plans/01-demo-change"}]}}'
+    jq -cn '{type: "assistant", message: {role: "assistant", content: [{type: "tool_use", id: "t1", name: "Bash",
+      input: {}}]}}'
+  } >"$transcript"
+  run_hook next "$(jq -cn --arg s "$SESSION" --arg t "$transcript" --arg a "${2:-}" --arg mode "${MODE:-auto}" \
+    '{session_id: $s, transcript_path: $t, hook_event_name: "UserPromptExpansion", permission_mode: $mode,
+      command_name: "away-next", command_args: $a}')"
+}
+
+context_text() {
+  jq -r '.hookSpecificOutput.additionalContext // empty' <<<"$OUT" 2>/dev/null
+}
+
+new_case
+away_next "$DONE_REPLY"
+bg_line="$(grep $'\t--bg ' "$CLAUDE_LOG")"
+is_ok=0
+[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 1 ] && [ "$(model_calls)" = 0 ] &&
+  [ "${bg_line%%$'\t'*}" = "$PROJECT" ] && [[ "$bg_line" == *"--permission-mode auto"* ]] &&
+  [[ "$bg_line" == *"--name Away: write-plan - demo change"* ]] &&
+  [[ "$bg_line" == *" /write-plan .claude/plans/01-demo-change" ]] &&
+  [ -d "$WORK/home/.claude/away/9f8e7d6c" ] && [ ! -e "$WORK/home/.claude/away/${SESSION:0:8}" ] &&
+  [[ "$(context_text)" == *"Away: write-plan - demo change"* ]] && is_ok=1
+check "/away-next starts the last reply's next-step line in the background with away mode on for it; this \
+session stays without away mode" "$is_ok"
+
+away_next "$DONE_REPLY"
+is_ok=0
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"already started"* ]] && [ "$(bg_calls)" = 1 ] && is_ok=1
+check "/away-next again after the same reply starts nothing more" "$is_ok"
+rm -rf "${WORK:?}"
+
+# expect_next_refused <name> <reason part> — /away-next is refused with a reason naming why, and starts nothing
+expect_next_refused() {
+  local is_ok=0
+  [ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"$2"* ]] && [ ! -s "$CLAUDE_LOG" ] &&
+    [ ! -e "$WORK/home/.claude/away/${SESSION:0:8}" ] && is_ok=1
+  check "$1" "$is_ok"
+}
+
+for scenario in "a last reply with no next-step line|All done, nothing else to do.|next-step line" \
+  "a missing change folder|Done."$'\n\n'"/write-plan .claude/plans/02-missing|does not exist" \
+  "a repo-naming line|Done."$'\n\n'"/write-plan .claude/plans/01-demo-change api|one change folder" \
+  "retro's line, which names a report|Done."$'\n\n'"/design-change ~/.claude/retros/r.md|one change folder"; do
+  IFS='|' read -r name reply reason <<<"$scenario"
+  new_case
+  away_next "$reply"
+  expect_next_refused "/away-next is refused for $name" "$reason"
+  rm -rf "${WORK:?}"
+done
+
+new_case
+MODE=default
+away_next "$DONE_REPLY"
+expect_next_refused "/away-next is refused outside auto mode" "auto mode"
+unset MODE
+away_next "$DONE_REPLY" "now"
+expect_next_refused "/away-next with an argument is refused with the usage line" "Usage: /away-next"
+rm -rf "${WORK:?}"
+
+new_case
+switch ""
+stop design-change "$DONE_REPLY"
+stop design-change "$DONE_REPLY" true
+away_next "$DONE_REPLY"
+is_ok=0
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"already started"* ]] && [ "$(bg_calls)" = 1 ] && is_ok=1
+check "/away-next after the stage's own check started the next stage starts nothing more" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+switch ""
+away_next "$DONE_REPLY"
+stop design-change "$DONE_REPLY"
+is_ok=0
+[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 1 ] &&
+  [[ "$(jq -r '.systemMessage // empty' <<<"$OUT")" == *"already started"* ]] && is_ok=1
+check "while away, the stage's own check after /away-next started the next stage starts nothing more" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+FAKE_BG=none
+away_next "$DONE_REPLY"
+is_ok=0
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"could not start"* ]] && is_ok=1
+unset FAKE_BG
+away_next "$DONE_REPLY"
+[ -z "$(block_reason)" ] && [ "$(bg_calls)" = 2 ] || is_ok=0
+check "/away-next whose background start fails is refused with a note, and can be typed again" "$is_ok"
 rm -rf "${WORK:?}"
 
 if [ "$FAILS" -ne 0 ]; then
