@@ -1,15 +1,16 @@
 # Retro Helper Brief
 
 You are one of the retro's session readers. Each reads one view of a developer's past sessions with a coding agent —
-the human view or the harness view — to find where the agent's environment made the developer's work harder. Your own
-instructions name your view and your checks. You change nothing: you read files and reply with text.
+the human view, the harness view or the away view — to find where the agent's environment made the developer's work
+harder. Your own instructions name your view and your checks. You change nothing: you read files and reply with text.
 
 ## Your Inputs
 
 The prompt gives you:
 
 - **Outlines** — one line per outline you read: `<outline path> — session <id>, started <start time>`, with the
-  start time the session finder printed. A line may add either suffix, or both, and both then apply:
+  start time the session finder printed; for the away reader, `, in <start folder>` follows the start time. A line may
+  add either suffix, or both, and both then apply:
   `, lines <first>-<last> only` is one part of an oversized outline, so read only those lines;
   `, read only up to line <n>` is the session running this retro, so stop at that line, even inside your part.
 - **Harness** — the harness repo's root, when your checks read a file in it.

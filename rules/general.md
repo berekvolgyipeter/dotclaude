@@ -41,7 +41,7 @@ Before making any edit, read the surrounding context and match its style — for
 
 ## Fail-Safe Shell Commands
 
-Chain dependent steps with `&&`, or run them as separate calls, so a failure stops the rest, and run scratch experiments only in the scratchpad or `$TMPDIR`, never in the project.
+Chain dependent steps with `&&`, or run them as separate calls, so a failure stops the rest, and run scratch experiments only in the scratchpad or `$TMPDIR`, never in the project. In a background session too, use `$TMPDIR`, not `$CLAUDE_JOB_DIR/tmp`: the sandbox blocks writes there.
 
 ❌ BAD: `d=$(mktemp -d); cd "$d"; printf … > Makefile` — when `mktemp` fails, `cd ""` stays in the project and the Makefile is overwritten
 ✅ GOOD: `d=$(mktemp -d "$TMPDIR/exp.XXXXXX") && cd "$d" && printf … > Makefile`

@@ -19,15 +19,23 @@ the sessions were looked up>
 
 ## TL;DR
 
-Three lines: how the sessions went for the developer, the worst agreed problem, and how many problems were agreed,
-rejected and not gone through.
+Three lines: how the sessions went for the developer, the worst agreed problem — or the worst away problem when it is
+worse — and how many problems were agreed, rejected and not gone through, and how many away problems were reported.
+
+## Away runs
+
+- <change folder, or "session <id>, no change"> — <stages seen, in order> — last: <how it ended> — away
+  reader's verdicts: too strict <n>, too loose <n>
 
 ## Problems
 
-### 1. <the problem, in a few words> — <high | medium | low>
+### 1. <the problem, in a few words> — [away ]<high | medium | low>
 
 **Their words:** <the developer's short phrases, quoted> — feedback only; friction has **Cost:** <what it cost, added
 up across sessions> instead
+**Decision:** <the choice the session made alone> — away decision problems only
+**Verdict:** <too strict | too loose> — the away reader's, away decision problems only
+**Instead:** <what it could have done> — away decision problems only
 **What happened:** <paraphrased>
 **The record shows:** <what the agent answered or did that disproves the problem>
 **Cause:** <the owner — the skill, agent, rule, setting or Claude Code itself — then why it fails at its job, as today's
@@ -44,7 +52,7 @@ text a fix would put back>
 
 ## Not gone through
 
-- #<n> <the problem, in a few words> — <high | medium | low>
+- #<n> <the problem, in a few words> — [away ]<high | medium | low>
 
 ## Dropped
 
@@ -54,11 +62,16 @@ text a fix would put back>
 
 </report-template>
 
+Write **Away runs** only when away sessions were read, one line per run. Its counts are the away reader's verdicts on
+the run's decision problems. Away problems go straight under Problems, as the away reader judged them, never under
+Not gone through or Rejected. Mark an away problem `away` before its criticality, and give an away decision problem its
+**Decision**, **Verdict** and **Instead**.
+
 Write **Window** only for a full scope. Write **The record shows** only for a problem the session record disproves,
 **Tried before** only when the history shows one, and **Developer's correction** only when they made one. Leave out
 Rejected, Not gone through or Dropped when it has nothing. "Below the bar" applies to friction only. Each problem keeps
 the number it got at ranking, in Problems, Not gone through and chat alike; never renumber. When the retro kept no
-problems at all — none agreed, rejected or not gone through — write "No problems found." under Problems; otherwise leave
-Problems empty until one is agreed. Leave out the last line when no problem is listed under Problems or Not gone
-through. A full retro whose window holds no sessions writes the header lines, with `Read: 0 sessions` and no Signals,
-and "No sessions in the window." in place of the sections.
+problems at all — none agreed, rejected, not gone through or reported as away problems — write "No problems found."
+under Problems; otherwise Problems holds only the away problems until one is agreed. Leave out the last line when no
+problem is listed under Problems or Not gone through. A full retro whose window holds no sessions writes the header
+lines, with `Read: 0 sessions` and no Signals, and "No sessions in the window." in place of the sections.

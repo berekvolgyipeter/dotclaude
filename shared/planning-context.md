@@ -33,6 +33,8 @@ Every file in it covers exactly one repo. When the change touches one repo:
 
 When it touches several, each file is per repo, suffixed with the repo's name: `design-<repo>.md`, `evidence-<repo>.md`, `plan-<repo>.md`, `validation-<repo>.md`, `away-<repo>.md`. The design docs link to each other.
 
+One file covers the whole change, however many repos it touches: `AWAY-HANDOVER.md`, the short summary the developer reads after an away run.
+
 ### 4. Next-step line
 
 A stage that is done ends its final reply with its next-step line: the command that starts the next stage on the same change, alone on the last line, with nothing after it. Leave it out while the stage is not done — a question, a wait or a dead end ends without it.
