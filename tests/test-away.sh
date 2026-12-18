@@ -1,50 +1,16 @@
 #!/usr/bin/env bash
 # Behavior tests for hooks/away.sh (away mode: the /away switch, the away line, the stage's end-of-reply check, the
-# end-of-reply check every session runs, and the prompt guard). Each case gives the hook a throwaway HOME, a project
-# folder with a change folder, and a fake `claude` on PATH that logs every call and prints a canned model verdict or
-# `--bg` line.
+# end-of-reply check every session runs, the prompt guard and /away-next). Which lines can be started and how is
+# tested in test-next-stage.sh.
 
 set -uo pipefail
 
-REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
-HOOK="$REPO/hooks/away.sh"
-SESSION="1a2b3c4d-0000-4000-8000-000000000001"
-FAILS=0
-
-# new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo-change, and the fake claude
-new_case() {
-  # The folder's real path, so it compares equal to the folder the fake claude reports.
-  WORK="$(mktemp -d "${TMPDIR:-/tmp}/away.XXXXXX")" && WORK="$(cd "$WORK" && pwd -P)" || exit 1
-  PROJECT="$WORK/project"
-  CHANGE=".claude/plans/01-demo-change"
-  mkdir -p "$WORK/home" "$WORK/bin" "$PROJECT/$CHANGE"
-  CLAUDE_LOG="$WORK/claude.log"
-  : >"$CLAUDE_LOG"
-  cat >"$WORK/bin/claude" <<'FAKE'
-#!/usr/bin/env bash
-# Logs one line per call (its folder and arguments), then answers as FAKE_VERDICT / FAKE_BG say.
-printf '%s\t%s\n' "$PWD" "$*" >>"$CLAUDE_LOG"
-case " $* " in
-  *" --bg "*)
-    [ "${FAKE_BG:-ok}" = ok ] && echo "backgrounded · 9f8e7d6c · ${NAME_SEEN:-session}"
-    exit 0 ;;
-esac
-cat >/dev/null
-[ "${FAKE_VERDICT:-question}" = fail ] && exit 1
-printf '{"type":"result","structured_output":{"verdict":"%s"}}\n' "${FAKE_VERDICT:-question}"
-FAKE
-  chmod +x "$WORK/bin/claude"
-  unset FAKE_VERDICT FAKE_BG MODE
-}
+# shellcheck source=tests/lib/stage-fixtures.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/stage-fixtures.sh"
+HOOK="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)/hooks/away.sh"
 
 # run_hook <mode> [arg] <input json> — sets OUT and STATUS
-run_hook() {
-  local input="${*: -1}"
-  local args=("${@:1:$#-1}")
-  OUT="$(HOME="$WORK/home" PATH="$WORK/bin:$PATH" CLAUDE_PROJECT_DIR="$PROJECT" CLAUDE_LOG="$CLAUDE_LOG" \
-    FAKE_VERDICT="${FAKE_VERDICT:-question}" FAKE_BG="${FAKE_BG:-ok}" bash "$HOOK" "${args[@]}" <<<"$input")"
-  STATUS=$?
-}
+run_hook() { run "$HOOK" "${*: -1}" "${@:1:$#-1}"; }
 
 # switch <args> [session] — types /away with those arguments
 switch() {
@@ -87,19 +53,7 @@ stop_input() {
 }
 
 model_calls() { grep -c $'\t-p ' "$CLAUDE_LOG"; }
-bg_calls() { grep -c $'\t--bg ' "$CLAUDE_LOG"; }
 markers() { find "$WORK/home/.claude/away" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' '; }
-
-check() {
-  if [ "$2" = 1 ]; then
-    echo "ok   - $1"
-  else
-    echo "FAIL - $1"
-    echo "       exit: $STATUS  stdout: $OUT"
-    [ -s "${CLAUDE_LOG:-}" ] && sed 's/^/       claude call: /' "$CLAUDE_LOG"
-    FAILS=$((FAILS + 1))
-  fi
-}
 
 AWAY_LINE="Away mode is on — \`/away off\` to end it"
 
@@ -171,13 +125,6 @@ rm -rf "${WORK:?}"
 
 # --- the end-of-reply check ---
 
-block_reason() {
-  jq -r 'select(.decision == "block") | .reason' <<<"$OUT" 2>/dev/null
-}
-
-# A design reply that is done: its last line is design's next-step line.
-DONE_REPLY=$'The design is confirmed.\n\n/write-plan .claude/plans/01-demo-change'
-
 new_case
 stop design-change "$DONE_REPLY" true
 is_ok=0
@@ -246,12 +193,14 @@ answer "$QUESTION_REPLY" false p2
 check "the reply to /away itself ends silently, with no model call; the next reply is checked" "$is_ok"
 rm -rf "${WORK:?}"
 
-# expect_no_hand_over <name> <silent|note> — no session started and no model call; a note tells the developer why
+# expect_no_hand_over <name> <silent|note|starter-note> — no session started and no model call; a note tells the
+# developer why
 expect_no_hand_over() {
   local is_ok=0
   if [ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ ! -s "$CLAUDE_LOG" ]; then
     case "$2" in
       silent) [ -z "$OUT" ] && is_ok=1 ;;
+      starter-note) [[ "$OUT" == *"the next-stage starter failed"* ]] && is_ok=1 ;;
       note) [[ "$(jq -r '.systemMessage // empty' <<<"$OUT")" == "Away mode: did not start the next stage"* ]] &&
         is_ok=1 ;;
     esac
@@ -260,10 +209,9 @@ expect_no_hand_over() {
 }
 
 for scenario in "design-change|another stage's line|/implement .claude/plans/01-demo-change|silent" \
+  "design-change|another stage's line that cannot be started|/implement .claude/plans/02-missing|silent" \
   "validate|validate, which has no next-step line|/validate .claude/plans/01-demo-change|silent" \
-  "design-change|a missing change folder|/write-plan .claude/plans/02-missing|note" \
-  "design-change|a repo-naming line|/write-plan .claude/plans/01-demo-change api|note" \
-  "implement|implement's line without a change folder|/validate|note"; do
+  "design-change|its own line that cannot be started|/write-plan .claude/plans/02-missing|note"; do
   IFS='|' read -r stage name line expected <<<"$scenario"
   new_case
   switch ""
@@ -281,24 +229,6 @@ check "/away outside auto mode says the session will not start the next stage by
 stop design-change "$DONE_REPLY"
 expect_no_hand_over "a session not in auto mode never starts the next stage" note
 rm -rf "${WORK:?}"
-
-for scenario in "write-plan|/implement .claude/plans/01-demo-change|Away: implement - demo change" \
-  "implement|\`/validate .claude/plans/01-demo-change/\`|Away: validate - demo change" \
-  "design-change|/write-plan @.claude/plans/01-demo-change|Away: write-plan - demo change" \
-  "design-change|/write-plan PROJECT/.claude/plans/01-demo-change|Away: write-plan - demo change" \
-  "design-change|/write-plan .claude/plans/demo-change|Away: write-plan - demo change"; do
-  IFS='|' read -r stage line name <<<"$scenario"
-  new_case
-  # A change folder without a number keeps its whole name in the session name.
-  mkdir -p "$PROJECT/.claude/plans/demo-change"
-  switch ""
-  line="${line/PROJECT/$PROJECT}"
-  stop "$stage" $'Done.\n\n'"$line"$'\n\n' true
-  is_ok=0
-  [ "$STATUS" = 0 ] && [ "$(bg_calls)" = 1 ] && grep -q -- "--name $name " "$CLAUDE_LOG" && is_ok=1
-  check "$stage hands over on its own line: $line" "$is_ok"
-  rm -rf "${WORK:?}"
-done
 
 new_case
 switch ""
@@ -344,9 +274,27 @@ rm -rf "${WORK:?}"
 
 new_case
 switch ""
-FAKE_BG=none
+FAKE_BG=refused
 stop design-change "$DONE_REPLY" true
-expect_stop_note "--bg reports no session id: the session stops with a note"
+expect_stop_note "the next stage cannot be started: the session stops with a note"
+is_ok=0
+[[ "$OUT" == *"Workspace not trusted."* ]] && is_ok=1
+unset FAKE_BG
+stop design-change "$DONE_REPLY" true p2
+[ -z "$OUT" ] && [ "$(bg_calls)" = 2 ] || is_ok=0
+check "that note gives Claude Code's message, and a later stop can start the stage" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+switch ""
+mkdir -p "$WORK/repo/hooks" && cp "$HOOK" "$WORK/repo/hooks/"
+run "$WORK/repo/hooks/away.sh" "$(stop_input "$DONE_REPLY" true p1 '[]')" check design-change 2>/dev/null
+expect_no_hand_over "a missing starter: the stage's own check says why nothing started" starter-note
+mkdir -p "$WORK/repo/scripts" && cp "$(dirname "$HOOK")/../scripts/next-stage.sh" "$WORK/repo/scripts/"
+run "$WORK/repo/hooks/away.sh" "$(stop_input "$DONE_REPLY" true p2 '[]')" check design-change
+is_ok=0
+[[ "$(jq -r '.systemMessage // empty' <<<"$OUT")" == *"could not be read"* ]] && is_ok=1
+check "an unreadable list of next-step lines: the stage's own check says so" "$is_ok"
 rm -rf "${WORK:?}"
 
 new_case
@@ -390,26 +338,11 @@ rm -rf "${WORK:?}"
 
 # --- /away-next: starts the last reply's next-step line in the background, from a session with away mode off ---
 
-# away_next <last reply> [args] — the session's transcript ends with that reply, then the developer types /away-next
+# away_next <last reply> [args] [reply id] — the session's record ends with that reply, then the developer types
+# /away-next
 away_next() {
-  local transcript="$WORK/transcript.jsonl"
-  {
-    jq -cn '{type: "assistant", message: {role: "assistant", content: [{type: "text", text: "An earlier reply."}]}}'
-    jq -cn '{type: "user", message: {role: "user", content: "ok"}}'
-    jq -cn --arg t "$1" '{type: "assistant", message: {role: "assistant", content: [
-      {type: "thinking", thinking: "private reasoning"}, {type: "text", text: $t}]}}'
-    jq -cn '{type: "assistant", isSidechain: true, message: {role: "assistant", content: [
-      {type: "text", text: "A subagent reply.\n\n/implement .claude/plans/01-demo-change"}]}}'
-    jq -cn '{type: "assistant", message: {role: "assistant", content: [{type: "tool_use", id: "t1", name: "Bash",
-      input: {}}]}}'
-  } >"$transcript"
-  run_hook next "$(jq -cn --arg s "$SESSION" --arg t "$transcript" --arg a "${2:-}" --arg mode "${MODE:-auto}" \
-    '{session_id: $s, transcript_path: $t, hook_event_name: "UserPromptExpansion", permission_mode: $mode,
-      command_name: "away-next", command_args: $a}')"
-}
-
-context_text() {
-  jq -r '.hookSpecificOutput.additionalContext // empty' <<<"$OUT" 2>/dev/null
+  transcript "$1" "${3:-reply-1}"
+  run_hook next "$(typed away-next "${2:-}")"
 }
 
 new_case
@@ -429,6 +362,11 @@ away_next "$DONE_REPLY"
 is_ok=0
 [ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"already started"* ]] && [ "$(bg_calls)" = 1 ] && is_ok=1
 check "/away-next again after the same reply starts nothing more" "$is_ok"
+
+away_next "$DONE_REPLY" "" reply-2
+is_ok=0
+[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 2 ] && is_ok=1
+check "/away-next starts a stage again that was revised and finished again with the same line" "$is_ok"
 rm -rf "${WORK:?}"
 
 # expect_next_refused <name> <reason part> — /away-next is refused with a reason naming why, and starts nothing
@@ -439,16 +377,12 @@ expect_next_refused() {
   check "$1" "$is_ok"
 }
 
-for scenario in "a last reply with no next-step line|All done, nothing else to do.|next-step line" \
-  "a missing change folder|Done."$'\n\n'"/write-plan .claude/plans/02-missing|does not exist" \
-  "a repo-naming line|Done."$'\n\n'"/write-plan .claude/plans/01-demo-change api|one change folder" \
-  "retro's line, which names a report|Done."$'\n\n'"/design-change ~/.claude/retros/r.md|one change folder"; do
-  IFS='|' read -r name reply reason <<<"$scenario"
-  new_case
-  away_next "$reply"
-  expect_next_refused "/away-next is refused for $name" "$reason"
-  rm -rf "${WORK:?}"
-done
+new_case
+away_next "All done, nothing else to do."
+expect_next_refused "/away-next is refused when the last reply has no next-step line" "next-step line"
+away_next $'Done.\n\n/write-plan .claude/plans/02-missing'
+expect_next_refused "/away-next is refused for a line that cannot be started, with the reason" "does not exist"
+rm -rf "${WORK:?}"
 
 new_case
 MODE=default
@@ -460,34 +394,14 @@ expect_next_refused "/away-next with an argument is refused with the usage line"
 rm -rf "${WORK:?}"
 
 new_case
-switch ""
-stop design-change "$DONE_REPLY"
-stop design-change "$DONE_REPLY" true
+FAKE_BG=refused
 away_next "$DONE_REPLY"
 is_ok=0
-[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"already started"* ]] && [ "$(bg_calls)" = 1 ] && is_ok=1
-check "/away-next after the stage's own check started the next stage starts nothing more" "$is_ok"
-rm -rf "${WORK:?}"
-
-new_case
-switch ""
-away_next "$DONE_REPLY"
-stop design-change "$DONE_REPLY"
-is_ok=0
-[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 1 ] &&
-  [[ "$(jq -r '.systemMessage // empty' <<<"$OUT")" == *"already started"* ]] && is_ok=1
-check "while away, the stage's own check after /away-next started the next stage starts nothing more" "$is_ok"
-rm -rf "${WORK:?}"
-
-new_case
-FAKE_BG=none
-away_next "$DONE_REPLY"
-is_ok=0
-[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"could not start"* ]] && is_ok=1
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"Workspace not trusted."* ]] && is_ok=1
 unset FAKE_BG
 away_next "$DONE_REPLY"
 [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 2 ] || is_ok=0
-check "/away-next whose background start fails is refused with a note, and can be typed again" "$is_ok"
+check "/away-next whose background start fails is refused with Claude Code's message, and can be typed again" "$is_ok"
 rm -rf "${WORK:?}"
 
 if [ "$FAILS" -ne 0 ]; then

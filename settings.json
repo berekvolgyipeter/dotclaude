@@ -274,6 +274,15 @@
     ],
     "UserPromptExpansion": [
       {
+        "matcher": "next",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash $HOME/.claude/hooks/next.sh"
+          }
+        ]
+      },
+      {
         "matcher": "away",
         "hooks": [
           {

@@ -2,10 +2,11 @@
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked entry
 # is named in README.md, every linked entry is installed in ~/.claude/, every review agent runs the read-only guard,
 # every stage skill runs the away check for its own stage, the settings deny Claude's file tools the away marker folder
-# and run the /away switch, the away line, the away answer and the away guard, each design smell is defined in one file,
-# the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
-# deciding alone on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a
-# project's instructions win and what to run for a missing lint or test target.
+# and run the /away switch, the away line, the away answer and the away guard, /next and /away-next run their hooks, the
+# next-stage starter never mentions away mode, each design smell is defined in one file, the commit
+# message rules are defined in one file, and so are the per-repo change-folder file names, the rule for deciding alone
+# on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a project's
+# instructions win and what to run for a missing lint or test target.
 
 set -uo pipefail
 
@@ -77,6 +78,23 @@ jq -e '.hooks.Stop[].hooks[] | select((.command // "") | endswith("away.sh answe
 jq -e '.hooks.PermissionRequest[].hooks[] | select((.command // "") | endswith("away.sh guard"))' \
   "$REPO_DIR/settings.json" >/dev/null || away_hooks+="no away.sh guard on PermissionRequest"
 check "settings run the /away switch, the away line, the away answer and the away guard" "$away_hooks"
+
+# wired <command> <hook call> — names the typed command when the settings do not run that hook on it
+wired() {
+  jq -e --arg m "$1" --arg c "bash \$HOME/.claude/hooks/$2" '.hooks.UserPromptExpansion[] | select(.matcher == $m)
+    | .hooks[] | select(.command == $c)' "$REPO_DIR/settings.json" >/dev/null || echo "/$1 does not run $2"
+}
+check "settings run the /next hook" "$(wired next next.sh)"
+check "settings run the /away-next hook" "$(wired away-next "away.sh next")"
+
+# How stages connect and what happens while the developer is gone change for different reasons.
+starter="scripts/next-stage.sh"
+if [ -f "$REPO_DIR/$starter" ]; then
+  starter_away="$(grep -in away "$REPO_DIR/$starter")"
+else
+  starter_away="$starter is missing"
+fi
+check "the next-stage starter never mentions away mode" "$starter_away"
 
 # The guide defines a smell as a "- **Name** —" item; no other file may, bulleted or numbered. Naming one in prose is
 # fine.

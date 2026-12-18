@@ -16,10 +16,11 @@ flowchart LR
     Val --> Retro[Retro]
     Retro -.->|next-step line| Design
     Away{{"/away on"}} -.->|in an auto-mode session: runs each next-step line in a new background session| Plan
-    AwayNext{{"/away-next"}} -.->|after a stage you finished: runs its next-step line the same way| Plan
+    Next{{"/next"}} -.->|after a stage you finished: runs its next-step line in a new background session, for that one stage| Plan
+    AwayNext{{"/away-next"}} -.->|after a stage you finished: runs its next-step line with away mode on| Plan
 ```
 
-Each finished stage ends with the command that starts the next one. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
+Each finished stage ends with the command that starts the next one. `/next` starts it for you in a background session that you can open and that asks its questions as usual. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
 
 ### Planning
 
@@ -95,7 +96,8 @@ flowchart LR
 flowchart LR
     Start([Session start]) --> Notice[SessionStart hook]
     Notice -->|excluded commands to Claude · retro due reminder to you| Claude
-    User([User prompt]) --> Expand[UserPromptExpansion hook<br/>/away switch · /away-next]
+    User([User prompt]) --> Expand[UserPromptExpansion hook<br/>/away switch · /next · /away-next]
+    Expand -->|/next, /away-next: the last reply's next-step line| Next([next stage, new background session])
     Expand --> Submit[UserPromptSubmit hook]
     Submit -->|while away: away line to you, note to Claude| Claude
     Claude -->|tool call| Pre[PreToolUse hook - Bash]
@@ -110,7 +112,7 @@ flowchart LR
     Answer -->|while away: a question| Claude
     Answer -->|away off · stuck| Done
     Claude -.->|reply ends in a stage skill| Check[Stop hook<br/>away check]
-    Check -->|while away: own next-step line| Next([next stage, new background session])
+    Check -->|while away: own next-step line| Next
 ```
 
 *Excluded commands run outside the sandbox, but only when called alone.*
@@ -168,6 +170,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 
 | Command | Description |
 |---------|-------------|
+| [/next](commands/next.md) | Start the stage after the one you finished in a new background session you can open, without away mode |
 | [/away](commands/away.md) | Switch away mode on for this session, or off with `/away off`, so Claude runs on without the developer and the stage skills hand over to the next stage |
 | [/away-next](commands/away-next.md) | Hand the stages after one you finished yourself to away mode, starting its next-step line in a new background session |
 | [/skill-review](commands/skill-review.md) | Review a skill or command file for best practices — structure, writing style, progressive disclosure, and prompt engineering |
@@ -226,6 +229,7 @@ Event-driven shell scripts registered in `settings.json`, or in an agent's or sk
 | [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
 | [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets and showing a missing target's near matches; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [next.sh](hooks/next.sh) | `UserPromptExpansion` | Starts the next stage when you type `/next`, or says why it cannot |
 | [away.sh](hooks/away.sh) | `UserPromptExpansion`, `UserPromptSubmit`, `PermissionRequest`, `Stop` (also in stage skills) | Away mode: the `/away` switch, `/away-next`, the away line, the permission guard, and the end-of-reply checks that answer questions and start the next stage; `DOTCLAUDE_AWAY_MARKER_DAYS`, `DOTCLAUDE_AWAY_MAX_CONTINUATIONS` |
 | [review-read-only.sh](hooks/review-read-only.sh) | `PreToolUse` (review agents) | Lets the review agents run only their read commands, so a review never writes |
 
@@ -243,6 +247,7 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 |------|-------------|
 | [statusline-command.sh](scripts/statusline-command.sh) | Custom status line script |
 | [check-commands.sh](scripts/check-commands.sh) | Prints the command that runs a project's `lint` and `test` targets, or `none` with near matches and what to run instead, for the Stop hook and the engineering skills |
+| [next-stage.sh](scripts/next-stage.sh) | Recognizes the next-step line a reply ends with and starts it as a background session, for `/next` and away mode |
 | [sessions.py](scripts/sessions.py) | Reads past session transcripts for `retro`, `learn` and the Stop hook |
 | [transcript.py](scripts/transcript.py) | Reads one session transcript, for `sessions.py` |
 

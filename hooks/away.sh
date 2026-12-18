@@ -5,22 +5,25 @@
 #   signal (UserPromptSubmit): while away, shows the developer the away line and tells Claude that away mode is on.
 #   check <stage> (Stop, in a stage skill): while away in an auto-mode session, a reply ending with the stage's own
 #   next-step line starts the next stage in a new background session, once per session; any other reply is left to
-#   answer.
+#   answer. When the starter fails, the developer is told why.
 #   answer (Stop): while away, a question is answered with the away message, and anything else but a next-step line
 #   lets the session stop with a note.
 #   guard (PermissionRequest): while away, refuses every permission request and question.
 #   next (UserPromptExpansion on /away-next): starts the next-step line the session's last reply ended with as a new
-#   background session with away mode on, as a stage's check does; this session's own away mode is left as it is.
+#   background session with away mode on, as a stage's check does, once per finished reply; this session's own away
+#   mode is left as it is.
+# scripts/next-stage.sh recognizes the next-step lines and starts them.
 # DOTCLAUDE_AWAY_MARKER_DAYS sets how many days an untouched marker stays on (default 7);
 # DOTCLAUDE_AWAY_MAX_CONTINUATIONS how many times answer continues one session (default 20).
 
 set -uo pipefail
 
 AWAY_DIR="$HOME/.claude/away"
-# Resolve through the install symlink, so the table is read from this repo.
+# Resolve through the install symlink, so the starter works before `make install` links it.
 SELF="${BASH_SOURCE[0]}"
 [ -L "$SELF" ] && SELF="$(readlink "$SELF")"
-PLANNING_CONTEXT="$(dirname "$SELF")/../shared/planning-context.md"
+NEXT_STAGE="$(dirname "$SELF")/../scripts/next-stage.sh"
+STARTER_FAILED="the next-stage starter failed"
 # The most times answer continues one session, so a misjudging model cannot keep it going forever:
 # DOTCLAUDE_AWAY_MAX_CONTINUATIONS, default 20.
 MAX_CONTINUATIONS="${DOTCLAUDE_AWAY_MAX_CONTINUATIONS:-20}"
@@ -113,69 +116,19 @@ signal() {
     jq -c --arg line "$AWAY_LINE" '. + {systemMessage: $line}'
 }
 
-# The Next-step line section's table rows, as "<stage>|<template>": the template is the line's first code span,
-# empty for a stage with none (like validate).
-stage_table() {
-  sed -n '/^### [0-9.]* *Next-step line$/,/^### /p' "$PLANNING_CONTEXT" 2>/dev/null |
-    awk -F'|' '$2 ~ /^ *`[a-z-]+` *$/ { stage = $2; gsub(/[ `]/, "", stage)
-      template = ""; if (match($3, /`[^`]*`/)) template = substr($3, RSTART + 1, RLENGTH - 2)
-      print stage "|" template }'
+# The session's project folder, which its change folders are relative to.
+project_dir() {
+  printf '%s' "${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$INPUT")}"
 }
 
-# The template of the stage's next-step line; fails when the table has no row for the stage.
-stage_template() {
-  stage_table | awk -F'|' -v stage="$1" '$1 == stage { print $2; found = 1; exit } END { exit !found }'
+# field <key> <json> — that key's value, empty when it is missing
+field() {
+  jq -r --arg k "$1" '.[$k] // empty' <<<"$2"
 }
 
-# is_next_step_line <line> — the line starts with the command of any stage's next-step line
-is_next_step_line() {
-  local command
-  while IFS= read -r command; do
-    [ -n "$command" ] && [[ $1 == "$command" || $1 == "$command "* ]] && return 0
-  done < <(stage_table | sed -n 's/^[^|]*|\(\/[^ ]*\).*/\1/p')
-  return 1
-}
-
-# own_folder <template> <line> — the change folder the line names, when the line is exactly the template's form
-own_folder() {
-  local command="${1%% *}"
-  [ "${1#* }" = "<change folder>" ] && [[ $2 =~ ^"$command "([^[:space:]]+)$ ]] && echo "${BASH_REMATCH[1]}"
-}
-
-# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped.
-last_line_of() {
-  # shellcheck disable=SC2016  # the backticks are the characters to drop
-  tr -d '\r' | awk 'NF { line = $0 } END { print line }' | sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
-}
-
-# The last non-blank line of the reply that just ended.
-last_line() {
-  jq -r '.last_assistant_message // empty' <<<"$INPUT" | last_line_of
-}
-
-# The text of the main session's last reply in its transcript; subagents' replies and tool calls are skipped.
-last_reply_text() {
-  local transcript
-  transcript=$(jq -r '.transcript_path // empty' <<<"$INPUT")
-  [ -f "$transcript" ] || return 0
-  jq -Rr 'fromjson? | select(.type == "assistant" and (.isSidechain | not)) | .message.content
-    | [if type == "array" then .[] | select(.type == "text") | .text else tostring end] | join("\n")
-    | select(test("\\S")) | @json' "$transcript" | tail -n 1 | jq -r '. // empty'
-}
-
-# stage_folder <line> — the change folder a next-step line names, when it has the form of its stage's line
-stage_folder() {
-  local template
-  template=$(stage_table | awk -F'|' -v command="${1%% *}" '{ split($2, word, " ") } word[1] == command \
-    { print $2; exit }')
-  [ -n "$template" ] && own_folder "$template" "$1"
-}
-
-# folder_path <folder> <project> — the change folder's path, relative ones taken from the project folder
-folder_path() {
-  local path="${1#@}"
-  [[ $path == /* ]] || path="$2/$path"
-  echo "$path"
+# The starter's answer about the reply that just ended.
+read_ended_reply() {
+  jq -r '.last_assistant_message // empty' <<<"$INPUT" | bash "$NEXT_STAGE" read "$(project_dir)"
 }
 
 # note <text> — lets the session stop and tells the developer why away mode did not carry on
@@ -183,28 +136,15 @@ note() {
   jq -cn --arg m "Away mode: $1" '{systemMessage: $m}'
 }
 
-# hand_over <claim> <line> <folder> <project> — starts the line as a new background session in the project folder,
-# with away mode on for it, and prints its name; only whichever caller creates the claim folder first. Fails with 1
-# when the claim was already taken, and with 2, releasing the claim, when the session could not be started.
-hand_over() {
-  local claim="$1" line="$2" folder="$3" project="$4" name output id
-  mkdir -p "$(dirname "$claim")" && mkdir "$claim" 2>/dev/null || return 1
-  folder="${folder%/}"
-  # "Away: <stage> - <change folder without its number>", e.g. "Away: implement - away mode".
-  name="${line%% *}"
-  folder="${folder##*/}"
-  [[ "$folder" =~ ^[0-9]+-(.+)$ ]] && folder="${BASH_REMATCH[1]}"
-  name="Away: ${name#/} - ${folder//-/ }"
-  output=$(cd "$project" && claude --bg --permission-mode auto --name "$name" \
-    --settings '{"worktree":{"bgIsolation":"none"}}' "$line" 2>&1 </dev/null)
-  id=$(LC_ALL=C sed -n 's/.*backgrounded · \([A-Za-z0-9-]\{8\}\) · .*/\1/p' <<<"$output" | head -n 1)
-  if [ -z "$id" ]; then
-    rm -rf "$claim"
-    return 2
-  fi
-  mkdir -p "$AWAY_DIR/$id"
-  printf 'line: %s\nsession: %s\nname: %s\nat: %s\n' "$line" "$id" "$name" "$(date '+%F %T')" >"$claim/record"
-  echo "$name"
+# start_away <line> [<reply>] — starts the line in auto mode, switches away mode on in the new session, and prints the
+# starter's answer
+start_away() {
+  local line="$1" started id
+  shift
+  started=$(bash "$NEXT_STAGE" start "$(project_dir)" "$line" auto "Away: " "$@")
+  id=$(field session "$started")
+  [ -z "$id" ] || mkdir -p "$AWAY_DIR/$id"
+  echo "$started"
 }
 
 # The small model's verdict on the reply: question or stuck; fails when the call fails.
@@ -221,49 +161,49 @@ block() {
 }
 
 check() {
-  local stage="$1" dir template line command project folder
+  local dir found line reason started
   dir=$(live_marker) || exit 0
-  template=$(stage_template "$stage") || exit 0
-  line=$(last_line)
-  if is_next_step_line "$line"; then
-    # Only this stage's own line, naming one existing change folder, is handed over; another stage's line is the
-    # developer's.
-    command="${template%% *}"
-    [ -n "$command" ] && [[ $line == "$command" || $line == "$command "* ]] || exit 0
-    folder=$(own_folder "$template" "$line") || {
-      note "did not start the next stage ($line): only a line naming one change folder is started."
-      exit 0
-    }
-    project="${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$INPUT")}"
-    if [ ! -d "$(folder_path "$folder" "$project")" ]; then
-      note "did not start the next stage ($line): the change folder does not exist."
-      exit 0
-    fi
-    # The next stage runs in auto mode, so it is started only from a session the developer already runs in auto mode.
-    if [ "$(jq -r '.permission_mode // empty' <<<"$INPUT")" != auto ]; then
-      note "did not start the next stage ($line): this session is not in auto mode."
-      exit 0
-    fi
-    if [ "$(jq -r '.stop_hook_active // false' <<<"$INPUT")" != true ]; then
-      # A continued stop after a hand-over is the same finished stage seen twice: it stays silent below.
-      if [ -d "$dir/handed-over" ]; then
-        note "did not start the next stage ($line): this session already started one; type \`/away off\` then \
+  found=$(read_ended_reply)
+  # Without the starter's answer nothing can be handed over, so the developer gets the cause instead of silence.
+  if [ -z "$(field line "$found")" ] && [ "$found" != "{}" ]; then
+    reason=$(field reason "$found")
+    note "could not check this reply for a next-step line: ${reason:-$STARTER_FAILED}."
+    exit 0
+  fi
+  # Only this stage's own line is handed over; another stage's line is the developer's.
+  [ -n "$1" ] && [ "$(field stage "$found")" = "$1" ] || exit 0
+  line=$(field line "$found")
+  reason=$(field reason "$found")
+  # The next stage runs in auto mode, so it is started only from a session the developer already runs in auto mode.
+  [ -n "$reason" ] || [ "$(jq -r '.permission_mode // empty' <<<"$INPUT")" = auto ] ||
+    reason="this session is not in auto mode"
+  if [ -n "$reason" ]; then
+    note "did not start the next stage ($line): $reason."
+    exit 0
+  fi
+  if [ "$(jq -r '.stop_hook_active // false' <<<"$INPUT")" != true ]; then
+    # A continued stop after a hand-over is the same finished stage seen twice: it stays silent below.
+    if [ -d "$dir/handed-over" ]; then
+      note "did not start the next stage ($line): this session already started one; type \`/away off\` then \
 \`/away\` to allow another."
-        exit 0
-      fi
-      block "Away mode: once every other check on this reply is settled, end your reply again with this line as \
-its last line, alone: $line"
       exit 0
     fi
-    hand_over "$dir/handed-over" "$line" "$folder" "$project" >/dev/null
-    [ $? != 2 ] || note "could not start the next stage ($line); type the reply's last line to start it."
+    block "Away mode: once every other check on this reply is settled, end your reply again with this line as \
+its last line, alone: $line"
+    exit 0
+  fi
+  mkdir "$dir/handed-over" 2>/dev/null || exit 0
+  started=$(start_away "$line")
+  if [ -z "$(field session "$started")" ]; then
+    rmdir "$dir/handed-over"
+    reason=$(field reason "$started")
+    note "could not start the next stage ($line), so type the reply's last line to start it: \
+${reason:-$STARTER_FAILED}"
   fi
 }
 
 next() {
-  local id args line folder project dir claim name status
-  id=$(jq -r '.session_id // empty' <<<"$INPUT")
-  [[ $id =~ ^[A-Za-z0-9-]{8} ]] || exit 0
+  local args found line reason started
   prune
   args=$(jq -r '.command_args // empty' <<<"$INPUT" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')
   [ -z "$args" ] || { block "Usage: /away-next"; exit 0; }
@@ -272,35 +212,24 @@ next() {
     block "Away mode: did not start the next stage: this session is not in auto mode."
     exit 0
   fi
-  line=$(last_reply_text | last_line_of)
-  if ! is_next_step_line "$line"; then
-    block "Away mode: did not start a next stage: the last reply did not end with a next-step line."
+  found=$(bash "$NEXT_STAGE" read "$(project_dir)" "$(jq -r '.transcript_path // empty' <<<"$INPUT")")
+  line=$(field line "$found")
+  reason=$(field reason "$found")
+  [ -n "$found" ] || reason="$STARTER_FAILED"
+  if [ -z "$line" ]; then
+    block "Away mode: did not start a next stage: ${reason:-the last reply did not end with a next-step line}."
     exit 0
   fi
-  folder=$(stage_folder "$line") || {
-    block "Away mode: did not start the next stage ($line): only a line naming one change folder is started."
-    exit 0
-  }
-  project="${CLAUDE_PROJECT_DIR:-$(jq -r '.cwd // empty' <<<"$INPUT")}"
-  if [ ! -d "$(folder_path "$folder" "$project")" ]; then
-    block "Away mode: did not start the next stage ($line): the change folder does not exist."
-    exit 0
+  if [ -z "$reason" ]; then
+    started=$(start_away "$line" "$(field reply "$found")")
+    if [ -n "$(field session "$started")" ]; then
+      context UserPromptExpansion "Away mode started $line as a new background session, \
+\"$(field name "$started")\", with away mode on for it. Away mode in this session did not change."
+      exit 0
+    fi
+    reason=$(field reason "$started")
   fi
-  # While away, the stage's own check and /away-next share one claim, so only one of them starts the next stage.
-  # Otherwise one start per reply's line, however often /away-next is typed after it.
-  if dir=$(live_marker); then
-    claim="$dir/handed-over"
-  else
-    claim="$AWAY_DIR/next-${id:0:8}/$(printf '%s' "$line" | cksum | tr -d ' ')"
-  fi
-  name=$(hand_over "$claim" "$line" "$folder" "$project")
-  status=$?
-  case "$status" in
-    0) context UserPromptExpansion "Away mode started $line as a new background session, \"$name\", with away mode \
-on for it. Away mode in this session did not change." ;;
-    1) block "Away mode: did not start the next stage ($line): this session already started it." ;;
-    *) block "Away mode: could not start the next stage ($line); type /away-next again, or the line itself." ;;
-  esac
+  block "Away mode: did not start the next stage ($line): ${reason:-$STARTER_FAILED}"
 }
 
 answer() {
@@ -311,7 +240,7 @@ answer() {
     exit 0
   fi
   # A next-step line is the stage's own check's to act on.
-  ! is_next_step_line "$(last_line)" || exit 0
+  [ -z "$(field line "$(read_ended_reply)")" ] || exit 0
   # Background work wakes the session by itself when it finishes.
   [ "$(jq -r '.background_tasks // [] | length' <<<"$INPUT")" = 0 ] || exit 0
   # One stop can arrive more than once; only the copy of answer that claims it first goes on.
