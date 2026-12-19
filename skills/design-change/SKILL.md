@@ -1,6 +1,6 @@
 ---
 name: design-change
-description: Design session for changing an existing (brownfield) system — turns a rough change idea into a sound, evidence-checked design the user fully understands, written down as plain-language design docs, before any implementation plan exists. Explains the current system, compares two or three approaches, discusses the design one question at a time, then critiques its own design in a loop (goal met? weak spots? side effects? simpler alternative? premises true in the code? the clean-architecture guide's questions?) until no open question is left. Use whenever the user wants to understand an existing system and decide how to change it before planning, asks for a "design doc", a "design doc in simple words", "explain it to me like a junior", or wants to stress-test a design across several repos or services — even if they don't name this skill. Not for greenfield projects with no code yet.
+description: Design session for a new project or a change to an existing system, before any plan or code. Use whenever the user asks for a design session, even in passing or mid-complaint, or brings an idea or a recurring frustration whose solution is still open. Not for debugging, small clear fixes, or planning from a finished design.
 hooks:
   Stop:
     - hooks:
@@ -56,6 +56,8 @@ Read the relevant code and docs, and follow the Glossary and ADRs section of
 things work **today** before proposing anything: the user needs the current system in their head to judge a change.
 Find the root cause of the problem, not only the symptom the user named — the best fix is often in another module
 than the one the user started from.
+
+For a new project with no code yet, skip the steps and design doc sections about today's system.
 
 ### 2. Discuss the design
 

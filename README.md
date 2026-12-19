@@ -28,7 +28,7 @@ flowchart LR
     Idea([Idea]) -->|clear enough| WP[write-plan]
     Idea -->|naming or decisions to settle| Grill[grill-me]
     Idea -->|find refactoring candidates| ICA[improve-codebase-architecture]
-    Idea -->|change to an existing system| DC[design-change]
+    Idea -->|new project or change to an existing system| DC[design-change]
     Grill -->|conversation, glossary, ADRs| WP
     ICA -->|grilled candidate, glossary, ADRs| WP
     DC -->|design.md, evidence.md| WP
@@ -181,7 +181,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [learn](skills/learn/SKILL.md) | Background capture of lessons from the current session and its permission prompts, left as uncommitted edits |
 | [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop |
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
-| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, chosen from compared approaches and written up as plain-language design docs before planning |
+| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for a new project or a change to an existing system into a checked design, chosen from compared approaches and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
