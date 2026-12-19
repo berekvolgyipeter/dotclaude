@@ -137,19 +137,20 @@ looping: the design may be too big for one change and want splitting, or a trade
 ### 5. Validate against the code
 
 When the user asks, or before calling the design done: hand the design doc to an **independent subagent** with the
-repo paths and ask it to check first whether the design reaches its stated goal, then fact-check every claim about
-today's behaviour and every premise of each proposal, with `file:line` evidence, adversarially ("assume the author
-is overconfident; do not validate"). A claim about what happens when something runs — what a setting, permission
-or code path actually allows or does — is proven by running a harmless version of it, not by reading it; one that
-cannot be run safely is unproven. Give it the design, its
-constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
+repo paths and ask it to check first whether the design reaches its stated goal, then where the design contradicts
+itself or leaves behaviour undecided, then fact-check every claim about today's behaviour and every premise of each
+proposal, with `file:line` evidence, adversarially ("assume the author is overconfident; do not validate"). A claim
+about what happens when something runs — what a setting, permission or code path actually allows or does — is proven
+by running a harmless version of it, not by reading it; one that cannot be run safely is unproven. Give it the design,
+its constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
 missed.
 
 Sort each finding as `~/.claude/shared/finding-sorts.md` defines the sorts before acting on it:
 
 - **misread** — no change, but check whether the design doc invited the misreading;
 - **actionable** — a wrong or imprecise claim, or a broken premise: fix the design doc if it changes meaning,
-  otherwise record it in the evidence file;
+  otherwise record it in the evidence file. A contradiction or an undecided behaviour is actionable too: settle it with
+  the user, unless the conversation already did, and write the answer into the design doc;
 - **trade-off** and **noise** — no change.
 
 If two validation rounds bring findings but nothing actionable, stop validating.

@@ -7,8 +7,6 @@ description: Test-driven development with the red-green loop. Use when user want
 
 TDD is the red → green loop. This skill is the reference that makes that loop produce tests worth keeping: what a good test is, where tests go, the anti-patterns, and the rules of the loop. Every section applies on every cycle: consult them before and during the loop, not after.
 
-Read `~/.claude/shared/meet-the-user.md` and follow it whenever you ask the user something.
-
 When exploring the codebase, read the project's glossary and the ADRs in the area you're touching, found where section 1 of `~/.claude/shared/domain-docs.md` says they live, so test names and interface vocabulary match the project's domain language.
 
 ## What a good test is
@@ -21,11 +19,15 @@ See [tests.md](references/tests.md) for examples and [mocking.md](references/moc
 
 A **seam** is where a module's interface lives: the place you observe behavior without reaching inside. Tests live at seams, never against internals.
 
-**Test only at pre-agreed seams.** Before writing any test, write down the seams under test and confirm them with the user — unless the caller already agreed them (a plan's Testing Strategy, or the implementer's opening message); then use those. No test is written at an unconfirmed seam. You can't test everything, so agreeing the seams up front is how testing effort lands on the critical paths and complex logic instead of every edge case.
-
-Ask: "What's the public interface, and which seams should we test?" Give each proposed seam a one-line note on what it catches and what it misses.
-
 When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), use the vocabulary in `~/.claude/shared/codebase-design.md`: module, interface, depth, seam, adapter, leverage, locality.
+
+### Which modules get tests
+
+Decide this yourself, without asking the user; when the user or a plan's Testing Strategy has already decided it, use that.
+
+- Test every module the change adds or whose behavior it changes, through its interface. Existing tests count when they cover the change.
+- Test a module's inner parts through the module, not one by one. Cover the behavior that matters (critical paths, complex logic), not every edge case.
+- Skip a module only when testing it is really problematic: no automated test could reliably catch a break, as with instruction text for an AI. Slow or tedious is not enough. Record each skipped module with its reason.
 
 ## Anti-patterns
 

@@ -56,13 +56,13 @@ Include only when the plan creates new folders. A folder tree of the new layout,
 
 ## Key Decisions
 
-The load-bearing choices that constrain implementation, each as `<decision>: <rationale>`. Include only what shapes the work: schema changes, API contracts, architectural decisions, a developer's clarification, an existing pattern being mirrored. Respect documented ADRs; flag and justify any decision that reopens one. Link an ADR recorded for this change instead of restating it.
+The load-bearing choices that constrain implementation, each as `<decision>: <rationale>`. Include only what shapes the work: schema changes, API contracts, architectural decisions, a developer's clarification, a behavior the design left open, an existing pattern being mirrored. Respect documented ADRs; flag and justify any decision that reopens one. Link an ADR recorded for this change instead of restating it.
 
 ## Testing Strategy
 
-Which seams get tested (each with what it catches and misses) and the behaviors to verify *through the interface there* — a good test reads like a specification and survives an internal refactor. Name the behaviors that matter (critical paths, complex logic), not every edge case. Cite prior art: similar tests already in the codebase to mirror.
+Pick the modules to test by the Which modules get tests section of `~/.claude/skills/tdd/SKILL.md`. For each tested module, name the behaviors to verify *through its interface* — a good test reads like a specification and survives an internal refactor — what its tests miss, and the prior art: similar tests already in the codebase to mirror. Then list each untested module with its reason.
 
-When a design decision is a structural rule (which module may depend on which, what is defined in one place), add an automated check for it, and say which real or deliberately introduced mistake proves it fails: a check never seen failing may check nothing.
+When a design decision is a structural rule (which module may depend on which, what is defined in one place), add an automated check for it, and say which real or deliberately introduced mistake proves it fails: a check never seen failing may check nothing. Add any other new lint check only when the design or the request calls for it, since it binds all later work.
 
 ## Deferred to Implementation
 

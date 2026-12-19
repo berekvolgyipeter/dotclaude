@@ -183,7 +183,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [prompt-engineering](skills/prompt-engineering/SKILL.md) | Prompt crafting and optimization techniques |
 | [dotclaude-config](skills/dotclaude-config/SKILL.md) | Answer questions about dotclaude from this README and help configure it |
 | [learn](skills/learn/SKILL.md) | Background capture of lessons from the current session and its permission prompts, left as uncommitted edits |
-| [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop |
+| [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop, and which modules get tests |
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
 | [design-change](skills/design-change/SKILL.md) | Turn a rough idea for changing an existing system into a code-checked design, chosen from compared approaches and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |

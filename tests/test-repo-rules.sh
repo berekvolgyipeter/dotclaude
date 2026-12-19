@@ -6,7 +6,7 @@
 # next-stage starter never mentions away mode, each design smell is defined in one file, the commit
 # message rules are defined in one file, and so are the per-repo change-folder file names, the rule for deciding alone
 # on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a project's
-# instructions win and what to run for a missing lint or test target.
+# instructions win, what to run for a missing lint or test target and the rule for which modules get tests.
 
 set -uo pipefail
 
@@ -149,6 +149,7 @@ single_home "the default-branch lookup" shared/change-set.md 'refs/remotes/origi
 single_home "when a project's instructions win" shared/project-instructions.md '(^|[^[:alpha:]])file win[s]'
 single_home "what to run for a missing lint or test target" scripts/check-commands.sh \
   'build a [^ ]+ command by han[d]'
+single_home "the rule for which modules get tests" skills/tdd/SKILL.md 'really problemati[c]'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"
