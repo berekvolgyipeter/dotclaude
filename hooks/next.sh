@@ -1,7 +1,8 @@
 #!/bin/bash
-# UserPromptExpansion hook on /next: starts the next-step line the session's last reply ended with as a new background
-# session, with this session's approval setting. Blocks the command with the reason when nothing was started; otherwise
-# the added context names the new session.
+# UserPromptExpansion hook on /next: gives the next-step line the session's last reply ended with a new session. In the
+# VS Code chat panel that is a new tab with the line typed in, for the developer to send; anywhere else, or when the tab
+# cannot be opened, a background session with this session's approval setting. Blocks the command with the reason when
+# there is neither; otherwise the added context says what was opened or started.
 
 set -uo pipefail
 
@@ -24,6 +25,27 @@ block() {
   exit 0
 }
 
+# note <text> — lets the typed command go on, with the text added to Claude's context
+note() {
+  jq -cn --arg t "$1" '{hookSpecificOutput: {hookEventName: "UserPromptExpansion", additionalContext: $t}}'
+  exit 0
+}
+
+# open_tab <line> — opens a panel tab with the line typed in, through the VS Code extension's link; fails when nothing
+# could open the link, or when the line has a character, such as @ or &, that makes the extension type it in as plain
+# text instead of a command. The pattern follows the extension's own check on links that carry a command, a little
+# narrower.
+open_tab() {
+  local link opener
+  jq -en --arg l "$1" \
+    '$l | test("^(?:[\\p{L}\\p{M}\\p{N} .,:/_]|(?<=[\\p{L}\\p{M}\\p{N}])[-?])*$")' >/dev/null || return 1
+  link="vscode://anthropic.claude-code/open?prompt=$(jq -rn --arg l "$1" '$l | @uri')"
+  for opener in open xdg-open; do
+    "$opener" "$link" >/dev/null 2>&1 && return 0
+  done
+  return 1
+}
+
 [[ $(field command_args "$INPUT") =~ ^[[:space:]]*$ ]] || block "Usage: /next"
 
 PROJECT="${CLAUDE_PROJECT_DIR:-$(field cwd "$INPUT")}"
@@ -39,11 +61,19 @@ again, then type /next."
 fi
 [ -z "$REASON" ] || block "Did not start $LINE: $REASON."
 
+NO_TAB=""
+if [ "${CLAUDE_CODE_ENTRYPOINT:-}" = claude-vscode ]; then
+  open_tab "$LINE" &&
+    note "Opened a new tab with $LINE typed in. The tab uses VS Code's own approval setting, not this session's: check \
+it, then press Enter there to start the stage. If no tab appeared, type the line in a new session yourself."
+  NO_TAB=" No tab was opened, because the link failed or cannot carry this line as a command."
+fi
+
 STARTED=$(bash "$NEXT_STAGE" start "$PROJECT" "$LINE" "$(field permission_mode "$INPUT")" "" "$(field reply "$FOUND")")
 SESSION=$(field session "$STARTED")
 if [ -z "$SESSION" ]; then
   REASON=$(field reason "$STARTED")
   block "Did not start $LINE: ${REASON:-$FAILED}"
 fi
-jq -cn --arg t "Started $LINE as a new background session, \"$(field name "$STARTED")\". Open it with \
-\`claude attach $SESSION\`." '{hookSpecificOutput: {hookEventName: "UserPromptExpansion", additionalContext: $t}}'
+note "Started $LINE as a new background session, \"$(field name "$STARTED")\". Open it with \
+\`claude attach $SESSION\`.$NO_TAB"

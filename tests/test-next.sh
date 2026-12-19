@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Behavior tests for hooks/next.sh (/next: starting the last reply's next-step line without away mode). Which lines can
-# be started and how is tested in test-next-stage.sh.
+# Behavior tests for hooks/next.sh (/next: starting the last reply's next-step line without away mode, in a panel tab
+# or a background session). Which lines can be started and how is tested in test-next-stage.sh.
 
 set -uo pipefail
 
@@ -96,6 +96,85 @@ mkdir -p "$WORK/repo/hooks" && cp "$HOOK" "$WORK/repo/hooks/"
 transcript "$DONE_REPLY"
 run "$WORK/repo/hooks/next.sh" "$(typed next "")" 2>/dev/null
 expect_refused "a missing starter is reported instead of failing silently" "the next-stage starter failed"
+rm -rf "${WORK:?}"
+
+# The last opened link's prompt, decoded; empty when the link is not the one that opens a panel tab.
+tab_prompt() {
+  tail -n 1 "$OPEN_LOG" | python3 -c 'import sys, urllib.parse as u
+link = u.urlsplit(sys.stdin.read().rstrip("\n"))
+if (link.scheme, link.netloc, link.path, link.fragment) == ("vscode", "anthropic.claude-code", "/open", ""):
+    query = u.parse_qs(link.query, strict_parsing=True)
+    print(*query["prompt"] if list(query) == ["prompt"] else "")'
+}
+
+new_case
+CLAUDE_CODE_ENTRYPOINT=claude-vscode
+mkdir -p "$PROJECT/.claude/plans/02-é,b:c_d"
+line="/write-plan .claude/plans/02-é,b:c_d"
+next $'Done.\n\n'"$line"
+is_ok=0
+[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(opened_links)" = 1 ] && [ "$(tab_prompt)" = "$line" ] &&
+  [ "$(bg_calls)" = 0 ] && is_ok=1
+check "from the panel, /next opens one tab with exactly the line typed in, and starts no background session" "$is_ok"
+note="$(context_text)"
+is_ok=0
+[[ "$note" == *"press Enter"* ]] && [[ "$note" == *"VS Code's own approval setting"* ]] &&
+  [[ "$(tail -n 1 <<<"$note")" != *"$line" ]] && is_ok=1
+check "the tab's note says to press Enter and whose approval setting applies" "$is_ok"
+next $'Done.\n\n'"$line"
+is_ok=0
+[ -z "$(block_reason)" ] && [ "$(opened_links)" = 2 ] && [ "$(tab_prompt)" = "$line" ] && [ "$(bg_calls)" = 0 ] &&
+  is_ok=1
+check "/next again from the panel opens a tab again" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+CLAUDE_CODE_ENTRYPOINT=claude-vscode
+next $'Done.\n\n/write-plan .claude/plans/02-missing'
+expect_refused "from the panel, a line that cannot be started is refused with the reason" \
+  "/write-plan .claude/plans/02-missing: the change folder"
+is_ok=0
+[ "$(opened_links)" = 0 ] && is_ok=1
+check "a line that cannot be started opens no tab" "$is_ok"
+rm -rf "${WORK:?}"
+
+for folder in "@.claude/plans/01-demo-change" ".claude/plans/02-r&d"; do
+  new_case
+  CLAUDE_CODE_ENTRYPOINT=claude-vscode
+  mkdir -p "$PROJECT/${folder#@}"
+  next $'Done.\n\n/write-plan '"$folder"
+  is_ok=0
+  [ "$(opened_links)" = 0 ] && [ "$(bg_calls)" = 1 ] && [[ "$(bg_line)" == *" /write-plan $folder" ]] && is_ok=1
+  check "from the panel, a line the tab would not run as a command starts a background session: $folder" "$is_ok"
+  is_ok=0
+  [[ "$(context_text)" == *"No tab was opened"* ]] && is_ok=1
+  check "the note says that no tab was opened: $folder" "$is_ok"
+  rm -rf "${WORK:?}"
+done
+
+new_case
+CLAUDE_CODE_ENTRYPOINT=claude-vscode
+FAKE_OPEN=fail
+next "$DONE_REPLY"
+is_ok=0
+[ "$(bg_calls)" = 1 ] && [[ "$(bg_line)" == *"--permission-mode auto"*" /write-plan .claude/plans/01-demo-change" ]] &&
+  [[ "$(context_text)" == *"claude attach $NEW_SESSION"* ]] && is_ok=1
+check "when the tab cannot be opened, /next starts a background session" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+next "$DONE_REPLY"
+is_ok=0
+[ "$(bg_calls)" = 1 ] && [ "$(opened_links)" = 0 ] && is_ok=1
+check "from a terminal, /next starts a background session and opens no tab" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+unset CLAUDE_CODE_ENTRYPOINT
+next "$DONE_REPLY"
+is_ok=0
+[ "$(bg_calls)" = 1 ] && [ "$(opened_links)" = 0 ] && is_ok=1
+check "when Claude Code does not say where it runs, /next starts a background session and opens no tab" "$is_ok"
 rm -rf "${WORK:?}"
 
 if [ "$FAILS" -ne 0 ]; then

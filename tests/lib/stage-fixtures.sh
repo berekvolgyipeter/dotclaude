@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Shared by the tests that start stages: a throwaway HOME, a project holding one change folder, a fake `claude` on PATH
-# that logs every call and answers as Claude Code does, a session transcript, and the checks on what a script printed.
+# that logs every call and answers as Claude Code does, fake link openers that log the link, a session transcript, and
+# the checks on what a script printed.
 # shellcheck disable=SC2034  # variables are used by the sourcing tests
 
 FAILS=0
@@ -10,7 +11,8 @@ NEW_SESSION="9f8e7d6c"
 # A design reply that is done: its last line is design's next-step line.
 DONE_REPLY=$'The design is confirmed.\n\n/write-plan .claude/plans/01-demo-change'
 
-# new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo-change, and the fake claude
+# new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo-change, the fake claude and
+# link openers, and a session that runs in a terminal, wherever the tests themselves run
 new_case() {
   # The folder's real path, so it compares equal to the folder the fake claude reports.
   WORK="$(mktemp -d "${TMPDIR:-/tmp}/stages.XXXXXX")" && WORK="$(cd "$WORK" && pwd -P)" || exit 1
@@ -37,8 +39,19 @@ cat >/dev/null
 [ "${FAKE_VERDICT:-question}" = fail ] && exit 1
 printf '{"type":"result","structured_output":{"verdict":"%s"}}\n' "${FAKE_VERDICT:-question}"
 FAKE
-  chmod +x "$WORK/bin/claude"
-  unset FAKE_VERDICT FAKE_BG MODE
+  OPEN_LOG="$WORK/open.log"
+  : >"$OPEN_LOG"
+  cat >"$WORK/bin/open" <<'FAKE'
+#!/usr/bin/env bash
+# Logs the link, then answers as FAKE_OPEN says. Its output must not reach the hook's own.
+printf '%s\n' "$1" >>"$OPEN_LOG"
+echo "opener output"
+[ "${FAKE_OPEN:-ok}" = ok ]
+FAKE
+  cp "$WORK/bin/open" "$WORK/bin/xdg-open"
+  chmod +x "$WORK/bin/claude" "$WORK/bin/open" "$WORK/bin/xdg-open"
+  export CLAUDE_CODE_ENTRYPOINT=cli
+  unset FAKE_VERDICT FAKE_BG FAKE_OPEN MODE
 }
 
 # run <script> <stdin> [args...] — runs the script inside the case; sets OUT and STATUS
@@ -46,7 +59,8 @@ run() {
   local script="$1" input="$2"
   shift 2
   OUT="$(HOME="$WORK/home" PATH="$WORK/bin:$PATH" CLAUDE_PROJECT_DIR="$PROJECT" CLAUDE_LOG="$CLAUDE_LOG" \
-    FAKE_VERDICT="${FAKE_VERDICT:-question}" FAKE_BG="${FAKE_BG:-ok}" bash "$script" "$@" <<<"$input")"
+    FAKE_VERDICT="${FAKE_VERDICT:-question}" FAKE_BG="${FAKE_BG:-ok}" \
+    OPEN_LOG="$OPEN_LOG" FAKE_OPEN="${FAKE_OPEN:-ok}" bash "$script" "$@" <<<"$input")"
   STATUS=$?
 }
 
@@ -84,6 +98,8 @@ bg_calls() { grep -c $'\t--bg ' "$CLAUDE_LOG"; }
 # The last background start: the folder it ran in, a tab, and its arguments.
 bg_line() { grep $'\t--bg ' "$CLAUDE_LOG" | tail -n 1; }
 
+opened_links() { grep -c . "$OPEN_LOG"; }
+
 # check <name> <1 when it passed>
 check() {
   if [ "$2" = 1 ]; then
@@ -92,6 +108,7 @@ check() {
     echo "FAIL - $1"
     echo "       exit: $STATUS  stdout: $OUT"
     [ -s "${CLAUDE_LOG:-}" ] && sed 's/^/       claude call: /' "$CLAUDE_LOG"
+    [ -s "${OPEN_LOG:-}" ] && sed 's/^/       opened link: /' "$OPEN_LOG"
     FAILS=$((FAILS + 1))
   fi
 }
