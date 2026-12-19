@@ -142,13 +142,15 @@ own_folder() {
   [ "${1#* }" = "<change folder>" ] && [[ $2 =~ ^"$command "([^[:space:]]+)$ ]] && echo "${BASH_REMATCH[1]}"
 }
 
-# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped.
+# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped. A code block's bare fence
+# is no line of its own, so a command in a closing code block is found like a plain one.
 last_line_of() {
   # shellcheck disable=SC2016  # the backticks are the characters to drop
-  tr -d '\r' | awk 'NF { line = $0 } END { print line }' | sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
+  tr -d '\r' | awk 'NF && !/^[[:space:]]*```+[[:space:]]*$/ { line = $0 } END { print line }' |
+    sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
 }
 
-# The last non-blank line of the reply that just ended.
+# The last line of the reply that just ended, as last_line_of finds it.
 last_line() {
   jq -r '.last_assistant_message // empty' <<<"$INPUT" | last_line_of
 }
@@ -251,12 +253,12 @@ check() {
 \`/away\` to allow another."
         exit 0
       fi
-      block "Away mode: once every other check on this reply is settled, end your reply again with this line as \
-its last line, alone: $line"
+      block "Away mode: once every other check on this reply is settled, end your reply again with this \
+command in a code block, with nothing after it:"$'\n```\n'"$line"$'\n```'
       exit 0
     fi
     hand_over "$dir/handed-over" "$line" "$folder" "$project" >/dev/null
-    [ $? != 2 ] || note "could not start the next stage ($line); type the reply's last line to start it."
+    [ $? != 2 ] || note "could not start the next stage ($line); type that command to start it."
   fi
 }
 
