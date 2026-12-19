@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Validate a finished change before the developer reviews the diff and commits — independent helpers check it against its goal, plan and design and run it for real; it fixes its own findings in one round, asking only when a fix would change what was agreed, and a validation report records run evidence, a risk summary and a diff reading order. Use after implement reports done, or on any change written by hand, when the user wants proof it works or asks to validate, verify or check a change against its goal.
+description: Validate a finished change before the developer reviews the diff and commits — independent helpers check it against its goal, plan and design and run it for real; it fixes its own findings in one round, asking only when a fix changes something the developer decides, and a validation report records run evidence, a risk summary and a diff reading order. Use after implement reports done, or on any change written by hand, when the user wants proof it works or asks to validate, verify or check a change against its goal.
 argument-hint: "[@change-folder]"
 hooks:
   Stop:
@@ -51,16 +51,14 @@ share them.
 ## 3. Sort and Decide
 
 First merge findings that point at the same problem — the checks overlap, so one bug often comes back two or three
-times; keep the clearest wording and the highest severity. Then sort each finding as
+times; keep the clearest wording and the highest severity, and number them once, worst first. Then sort each finding as
 `~/.claude/shared/finding-sorts.md` defines the sorts, noting for a misread whether the plan or design invited it,
 and decide on each alone as its Deciding Alone section says — don't ask the developer. Keep every finding you don't fix
 with its sort and a one-line reason for the report: you are sorting the work of the session that wrote the change, so
 a drop the developer cannot see is where its bias slips back in.
 
-Ask only about findings whose fix would change the goal, an agreed interface, a key decision or the scope: show them
-in one message before the fix round, in the shape `~/.claude/skills/review-changes/references/finding.md` defines,
-numbered once, worst first — each helper numbered its own from 1 — each with the options fix now, later or as-is and
-your recommended answer, worded so a plain "yes" accepts every recommendation. Act on the answer:
+Ask only about the findings Deciding Alone keeps for the developer, before the fix round. Put each in plain words, not
+in the shape the checks report it in, with the options fix now, later or as-is. Act on the answer:
 
 - **fix now** — fixed in the round below.
 - **later** — no change; it goes in the report's Deferred list.
@@ -87,9 +85,9 @@ One round, with no retry; when nothing is to be fixed, run only its review step:
 4. **Review the unstaged work.** Invoke the `review-changes` skill with `<root> unstaged`: it covers the unstaged
    fixes, or the whole change when it was never staged. When it reports no changes, there is nothing to review.
 
-Sort and decide on the new findings the recheck and the review raise as in step 3, without asking: one whose fix would
-change what was agreed goes to Deferred as `deferred, needs agreement: <what it would change>`. Follow each fix with
-Test only — no further recheck or review.
+Sort and decide on the new findings the recheck and the review raise as in step 3, without asking: one that Deciding
+Alone keeps for the developer goes to Deferred as `deferred, needs agreement: <what it would change>`. Follow each fix
+with Test only — no further recheck or review.
 
 ## 5. Report
 
@@ -109,5 +107,6 @@ contract or concurrency, and whatever Risk left unproven. Everything else goes u
 makes it safe. Doubt your own "reversible" most: a diff often hides that a change cannot be undone. When the
 project's CLAUDE.md or rules list changes it always treats as one-way, every change that matches one is one-way.
 
-Then reply in chat with only the verdict, in one line, and the reading order, with no next-step line after it, as the
-Next-step line section of `~/.claude/shared/planning-context.md` says.
+Then reply in chat with only the verdict, the spots under Read, whatever failed, was blocked or stays deferred, and a
+link to the report; what is safe to skim stays in the report. Add no next-step line, as the Next-step line section of
+`~/.claude/shared/planning-context.md` says.

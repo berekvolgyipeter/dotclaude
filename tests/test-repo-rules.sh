@@ -5,7 +5,8 @@
 # and run the /away switch, the away line, the away answer and the away guard, each design smell is defined in one file,
 # the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
 # deciding alone on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a
-# project's instructions win and what to run for a missing lint or test target.
+# project's instructions win, what to run for a missing lint or test target, the reply length limit, the one-question
+# rule, what the developer decides and which modules get tests.
 
 set -uo pipefail
 
@@ -113,11 +114,12 @@ per_repo_names="$(git -C "$REPO_DIR" grep --untracked -lE '[a-z]+-<repo>\.md' --
 grep -qE '[a-z]+-<repo>\.md' "$REPO_DIR/$layout_home" || per_repo_names+=" $layout_home no longer spells them out"
 check "per-repo change-folder file names are spelled out only in $layout_home" "${per_repo_names//$'\n'/ }"
 
-# single_home <name> <home> <phrase> [excluded path] — only the home names the phrase, and it still does. The brackets
-# in each phrase keep this file from matching itself.
+# single_home <name> <home> <phrase> [excluded path] [home phrase] — only the home names the phrase, and it still does.
+# A home phrase replaces the phrase in the home, where the phrase also matches text other than the rule. The brackets in
+# each phrase keep this file from matching itself.
 single_home() {
   local problems="" files
-  grep -qiE "$3" "$REPO_DIR/$2" || problems+="$2 no longer holds it; "
+  grep -qiE "${5:-$3}" "$REPO_DIR/$2" || problems+="$2 no longer holds it; "
   files="$(git -C "$REPO_DIR" grep --untracked -liE "$3" -- . ":!$2" ':!.claude/plans' ':!retros' ${4:+":!$4"})"
   [ $? -le 1 ] || files="git grep failed"
   problems+="${files//$'\n'/ }"
@@ -131,6 +133,16 @@ single_home "the default-branch lookup" shared/change-set.md 'refs/remotes/origi
 single_home "when a project's instructions win" shared/project-instructions.md '(^|[^[:alpha:]])file win[s]'
 single_home "what to run for a missing lint or test target" scripts/check-commands.sh \
   'build a [^ ]+ command by han[d]'
+single_home "the reply length limit" output-styles/lean.md '60[ -]word[s]' '' '^Keep a reply to at most 60 word[s]'
+# Text that bundles questions breaks the one-question rule, so it counts as a copy too. The retro reader is excluded
+# because it looks for bundled questions in past sessions.
+single_home "the one-question rule" output-styles/lean.md \
+  '(one|two|three|several) question[s]?|asked togethe[r]|(one|single)( opening)? messag[e]' \
+  agents/retro/retro-human.md '^- Ask at most one questio[n] per message'
+# A file that uses one of these phrases holds its own list of when to ask the developer.
+single_home "what the developer decides" output-styles/lean.md 'an agreed interfac[e]|hard[ -]to[ -]und[o]' '' \
+  '^- anything hard to und[o]'
+single_home "which modules get tests" skills/tdd/SKILL.md 'really problemati[c]'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"

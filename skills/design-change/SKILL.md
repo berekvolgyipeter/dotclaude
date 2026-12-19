@@ -34,11 +34,9 @@ While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ## How to answer in chat
 
-- Answer first, then the support. Short. Bullets for three or more parallel points.
-- When several questions are open, list them once, then take them one by one: ask a question only once the decisions
-  it depends on are settled.
-- Every factual claim comes from a tool result: code, docs, logs, data. Cite `file:line` in chat. If no tool can
-  answer, say so and name who can (a person, a deployment, a measurement).
+- Ask a question only once the decisions it depends on are settled.
+- Every factual claim comes from a tool result: code, docs, logs, data. Code locations go into the evidence file, not
+  the chat. If no tool can answer, say so and name who can (a person, a deployment, a measurement).
 - Push back when the evidence says the user is wrong, with the evidence. When the user decides a trade-off, accept it,
   record it, and stop arguing it.
 - When the user asks "are you sure?", re-check instead of defending: name what is verified and what is not.
@@ -47,9 +45,9 @@ While away mode is on, follow `~/.claude/shared/away-mode.md`.
 
 ### 1. Understand the ask and the current system
 
-Open with two questions, asked together: the domain-docs question in section 2 of
-`~/.claude/shared/domain-docs.md`, and the goal behind the ask — what the user wants to be true once the change is
-done, not only what they asked for, confirmed in one line. Every later step is judged against the goal.
+Open with the goal behind the ask — what the user wants to be true once the change is done, not only what they asked
+for, confirmed in one line. Every later step is judged against it. Once it is confirmed, ask the domain-docs question
+in section 2 of `~/.claude/shared/domain-docs.md`.
 
 Read the relevant code and docs, and follow the Glossary and ADRs section of
 `~/.claude/shared/planning-context.md`; a recorded decision stays settled unless the user reopens it. Explain how
@@ -66,6 +64,8 @@ For a new project with no code yet, skip the steps and design doc sections about
 - Before recommending, lay out two or three approaches — the smallest that reaches the goal among them, and one that is
   not the obvious one — then compare them and recommend the one that adds least. Laying them out first keeps the first
   idea from winning by default. The others go into Not now, each with why.
+- Settle with the user everything under "What the developer decides" in `~/.claude/output-styles/lean.md`, since
+  planning won't ask again. Decide the rest yourself.
 - Start from the smallest design that reaches the goal; add a part only when you can name the problem it solves.
 - When the change is too big for one plan, one implement run and one commit, suggest splitting it into several
   designs.
@@ -112,7 +112,7 @@ Keep it for humans:
 
 ### 4. Critique your own design — every round
 
-After every design change, before the user has to ask, run this review and report it worst-first:
+After every design change, before the user has to ask, run this review:
 
 - **Goal:** what does the design achieve, and does it reach the user's actual goal? Say plainly what it does not do.
 - **Weak spots:** where it breaks, under which load, input or deployment.
@@ -130,8 +130,9 @@ After every design change, before the user has to ask, run this review and repor
 - **Architecture:** once, in the first round after the design has settled, invoke `improve-codebase-architecture` in
   scoped mode on the modules the design touches, and treat its findings as findings of that round.
 
-For each finding give a fix and a recommendation. Let the user decide; record the decision; update the design doc.
-Repeat until a round finds nothing worth fixing and the open-questions section is empty.
+Fix the flaws you find alone and update the design doc. Bring the user only those the Deciding Alone section of
+`~/.claude/shared/finding-sorts.md` says to ask about first, worst first, each with the fix you recommend, and record
+what they decide. Repeat until a round finds nothing worth fixing and the open-questions section is empty.
 
 **Stop after three rounds** that each still find substantive issues. Hand the situation to the user instead of
 looping: the design may be too big for one change and want splitting, or a trade-off needs their call.
@@ -147,7 +148,7 @@ cannot be run safely is unproven. Give it the design, its
 constraints and any evidence against it — never your reasoning or conclusions: an unanchored reader finds what you
 missed.
 
-Sort each finding as `~/.claude/shared/finding-sorts.md` defines the sorts before acting on it:
+Sort each finding and act on it as `~/.claude/shared/finding-sorts.md` says, which here means:
 
 - **misread** — no change, but check whether the design doc invited the misreading;
 - **actionable** — a wrong or imprecise claim, or a broken premise: fix the design doc if it changes meaning,
@@ -158,14 +159,15 @@ If two validation rounds bring findings but nothing actionable, stop validating.
 
 ### 6. Hand off
 
-The design is ready when the design docs have no open questions, the last critique round found nothing to fix and
-the validation is applied. Then check understanding: write back a short summary — goal, who it serves, what success
-looks like, the key constraints, the qualities that matter, what is out of scope — and ask the user to confirm it.
-Only an explicit "yes" counts; "sounds good" or "whatever you think" means something is still unclear, so ask which
-part. Write the confirmed summary into each design doc's Goal section, so later stages read it there. While away mode
-is on, skip the confirmation: write the summary into each Goal section marked "Not confirmed by the developer", and
-record that in the decided-while-away list. The design docs and the evidence file are the deliverable; end the final
-reply with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says.
+The design is ready when the user has settled the architecture, the design docs have no open questions, the last
+critique round found nothing to fix and the validation is applied. Then check understanding: write
+back a short summary — goal, who it serves, what success looks like, the key constraints, the qualities that matter,
+what is out of scope — and ask the user to confirm it. Only an explicit "yes" counts; "sounds good" or "whatever you
+think" means something is still unclear, so ask which part. Write the confirmed summary into each design doc's Goal
+section, so later stages read it there. While away mode is on, skip the confirmation: write the summary into each Goal
+section marked "Not confirmed by the developer", and record that in the decided-while-away list. The design docs and
+the evidence file are the deliverable; end the final reply with the next-step line, as the Next-step line section of
+`~/.claude/shared/planning-context.md` says.
 
 ## Working practices
 
