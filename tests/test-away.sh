@@ -136,9 +136,9 @@ check "away off: both checks stay silent and never call claude" "$is_ok"
 switch ""
 stop design-change "$DONE_REPLY"
 is_ok=0
-[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *"/write-plan .claude/plans/01-demo-change"* ]] && [ "$(bg_calls)" = 0 ] &&
-  is_ok=1
-check "own next-step line at a first stop: asks to end with the line again, starts nothing yet" "$is_ok"
+[ "$STATUS" = 0 ] && [[ "$(block_reason)" == *$'```\n/write-plan .claude/plans/01-demo-change\n```' ]] &&
+  [ "$(bg_calls)" = 0 ] && is_ok=1
+check "own next-step line at a first stop: asks to end with the line's code block again, starts nothing yet" "$is_ok"
 
 stop design-change "$DONE_REPLY" true
 bg_line="$(grep $'\t--bg ' "$CLAUDE_LOG")"
@@ -367,6 +367,13 @@ away_next "$DONE_REPLY" "" reply-2
 is_ok=0
 [ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 2 ] && is_ok=1
 check "/away-next starts a stage again that was revised and finished again with the same line" "$is_ok"
+rm -rf "${WORK:?}"
+
+new_case
+away_next $'Done.\n\n/write-plan .claude/plans/01-demo-change'
+is_ok=0
+[ "$STATUS" = 0 ] && [ -z "$(block_reason)" ] && [ "$(bg_calls)" = 1 ] && is_ok=1
+check "/away-next also starts a next-step line outside a code block" "$is_ok"
 rm -rf "${WORK:?}"
 
 # expect_next_refused <name> <reason part> — /away-next is refused with a reason naming why, and starts nothing

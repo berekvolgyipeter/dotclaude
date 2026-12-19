@@ -8,8 +8,8 @@ FAILS=0
 SESSION="1a2b3c4d-0000-4000-8000-000000000001"
 # The id the fake `claude --bg` reports for the session it starts.
 NEW_SESSION="9f8e7d6c"
-# A design reply that is done: its last line is design's next-step line.
-DONE_REPLY=$'The design is confirmed.\n\n/write-plan .claude/plans/01-demo-change'
+# A design reply that is done: it ends with design's next-step line in a code block.
+DONE_REPLY=$'The design is confirmed.\n\n```\n/write-plan .claude/plans/01-demo-change\n```'
 
 # new_case — a throwaway HOME, a project holding the change folder .claude/plans/01-demo-change, the fake claude and
 # link openers, and a session that runs in a terminal, wherever the tests themselves run

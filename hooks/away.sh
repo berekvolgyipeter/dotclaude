@@ -188,8 +188,8 @@ check() {
 \`/away\` to allow another."
       exit 0
     fi
-    block "Away mode: once every other check on this reply is settled, end your reply again with this line as \
-its last line, alone: $line"
+    block "Away mode: once every other check on this reply is settled, end your reply again with this \
+command in a code block, with nothing after it:"$'\n```\n'"$line"$'\n```'
     exit 0
   fi
   mkdir "$dir/handed-over" 2>/dev/null || exit 0
@@ -197,7 +197,7 @@ its last line, alone: $line"
   if [ -z "$(field session "$started")" ]; then
     rmdir "$dir/handed-over"
     reason=$(field reason "$started")
-    note "could not start the next stage ($line), so type the reply's last line to start it: \
+    note "could not start the next stage ($line), so type that command to start it: \
 ${reason:-$STARTER_FAILED}"
   fi
 }

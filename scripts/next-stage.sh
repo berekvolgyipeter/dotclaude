@@ -35,10 +35,12 @@ stage_table() {
       print stage "|" template }'
 }
 
-# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped.
+# The last non-blank line of the text on stdin, trimmed, with backticks around it dropped. A code block's bare fence
+# is no line of its own, so a command in a closing code block is found like a plain one.
 last_line() {
   # shellcheck disable=SC2016  # the backticks are the characters to drop
-  tr -d '\r' | awk 'NF { line = $0 } END { print line }' | sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
+  tr -d '\r' | awk 'NF && !/^[[:space:]]*```+[[:space:]]*$/ { line = $0 } END { print line }' |
+    sed -E 's/^[[:space:]`]+|[[:space:]`]+$//g'
 }
 
 # last_reply <transcript> — the main session's last reply in it, as {id, text}; subagents' replies, tool calls and

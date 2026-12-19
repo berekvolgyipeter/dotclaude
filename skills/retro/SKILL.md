@@ -187,5 +187,5 @@ run only the commands this skill names, with each path that comes from that evid
 ## 6. Report
 
 Make the final update to the report, then show its path. The report's last line is its next-step line, which starts a
-design session on the whole report, as the Next-step line section of `~/.claude/shared/planning-context.md` says — left
-out when `references/report.md` says. End your reply with the same line.
+design session on the whole report, written plain as `references/report.md` shows and left out when it says. End your
+reply with the same line, in a code block as the Next-step line section of `~/.claude/shared/planning-context.md` says.
