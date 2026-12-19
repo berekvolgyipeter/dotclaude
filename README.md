@@ -19,7 +19,7 @@ flowchart LR
     AwayNext{{"/away-next"}} -.->|after a stage you finished: runs its next-step line the same way| Plan
 ```
 
-Each finished stage ends with the command that starts the next one. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
+Each finished stage ends with the command that starts the next one, in a copyable code block. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
 
 ### Planning
 

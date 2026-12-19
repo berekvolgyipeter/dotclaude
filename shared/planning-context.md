@@ -37,9 +37,9 @@ One file covers the whole change, however many repos it touches: `AWAY-HANDOVER.
 
 ### 4. Next-step line
 
-A stage that is done ends its final reply with its next-step line: the command that starts the next stage on the same change, alone on the last line, with nothing after it. Leave it out while the stage is not done — a question, a wait or a dead end ends without it.
+A stage that is done ends its final reply with its next-step line: the command that starts the next stage on the same change, alone in a fenced code block so the developer can copy it, with nothing after the block. Leave it out while the stage is not done — a question, a wait or a dead end ends without it.
 
-| Stage | Its last line |
+| Stage | Its next-step line |
 | :- | :- |
 | `design-change` | `/write-plan <change folder>` |
 | `write-plan` | `/implement <change folder>` |
@@ -47,4 +47,4 @@ A stage that is done ends its final reply with its next-step line: the command t
 | `validate` | none — the developer reviews the diff |
 | `retro` | `/design-change <report>` |
 
-`<change folder>` is the change folder's path, relative to the repo root. When the change spans several repos, end instead with one line per repo, each naming the repo after the folder — `/write-plan <change folder> <repo>`.
+`<change folder>` is the change folder's path, relative to the repo root. When the change spans several repos, end instead with one line per repo, each in its own code block and naming the repo after the folder — `/write-plan <change folder> <repo>`.
