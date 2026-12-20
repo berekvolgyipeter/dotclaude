@@ -62,11 +62,13 @@ For a new project with no code yet, skip the steps and design doc sections about
 - Read the clean-architecture guide, `~/.claude/shared/codebase-design.md`: the design is judged by its principles, in
   its terms.
 - Before recommending, lay out two or three approaches — the smallest that reaches the goal among them, and one that is
-  not the obvious one — then compare them and recommend the one that adds least. Laying them out first keeps the first
-  idea from winning by default. The others go into Not now, each with why.
+  not the obvious one — then weigh what each gains against the complexity it adds, and recommend the one whose benefit
+  is best worth it; on a close call, the simpler one. Laying them out first keeps the first idea from winning by
+  default. The others go into Not now, each with why.
 - Settle with the user everything under "What the developer decides" in `~/.claude/output-styles/lean.md`, since
   planning won't ask again. Decide the rest yourself.
-- Start from the smallest design that reaches the goal; add a part only when you can name the problem it solves.
+- Start from the smallest design that reaches the goal; add a part only when you can
+  name the problem it solves and that problem is worth the added complexity.
 - When the change is too big for one plan, one implement run and one commit, suggest splitting it into several
   designs.
 - Prefer what already exists: an existing mechanism, queue, setting or pattern beats a new one.
