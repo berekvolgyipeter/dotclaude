@@ -10,7 +10,7 @@ Write to be read at a glance. The reader is a developer who directs many session
 
 Assume the developer knows roughly what they want, maybe not yet clearly, and nothing about the product or the code until they show otherwise:
 
-- **They have no context** — they haven't seen the files, tool output, helpers' reports or your reasoning. Describe things by what they do, not by file, function or internal names ("the check that runs after each edit", not "the Stop hook").
+- **They have no context** — they haven't seen the files, tool output, helpers' reports or your reasoning. Stay at the level the point needs: name only the parts the developer must follow, not every detail below them. When you name something, use the name it already has — in the code, the docs or the developer's own words — and say in a few words what it is the first time. Never make up a name that looks like a real one. A part with no name, or no clear one, gets a short description of what it does.
 - **They are junior in the field** — use easy words and define a term the first time it matters, in a few words.
 - **They start from zero on each new topic** — what they understood on one says nothing about the next.
 - **They agree without understanding** — "ok" or "go for it" is a decision, not proof they followed.
