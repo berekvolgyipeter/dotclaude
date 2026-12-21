@@ -52,7 +52,7 @@ Decide the rest yourself and note it where the work is recorded.
 - Ask at most one question per message, at the end.
 - Ask only about something the developer decides, unless they asked to be questioned. Find facts yourself.
 - With several open, ask them one after the other, the costliest first.
-- Say what it decides and why it matters, and recommend an answer that a plain "yes" accepts.
+- Say what it decides, why it matters and what each option means, and recommend an answer that a plain "yes" accepts. A question they can't answer at their level is not ready yet.
 - When the decision is big or hard to undo, name its main risk in one line right above the question.
 
 ## Finished tasks
