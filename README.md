@@ -46,7 +46,7 @@ flowchart LR
     Impl -->|seams to test| TDD
     Impl -->|stage, review, then review the fixes| CR[review-changes]
     CR -->|findings, decided alone| Impl
-    Impl -->|deviations, skipped findings| Rec([Execution Record or final report])
+    Impl -->|deviations, skipped findings| Rec([Execution Record, or a list on request])
 ```
 
 ### Code Review
@@ -71,7 +71,7 @@ flowchart LR
     Done([Change built]) -->|by implement or by hand| Val[validate]
     Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
     Checks -->|findings, decided alone| Fix[one fix round · rechecks · review-changes on unstaged work]
-    Checks -->|a fix would change what was agreed| Dev{developer: fix now · later · as-is}
+    Checks -->|a fix changes what the developer decides| Dev{developer: fix now · later · as-is}
     Dev --> Fix
     Fix -->|every finding not fixed, with its reason| Rep([validation.md in the change folder])
 ```
@@ -162,7 +162,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
 | [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
 | [shared/away-mode.md](shared/away-mode.md) | What away mode allows and never allows, the decided-while-away list, and the short handover the developer reads on return |
-| [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive design, grilling and planning sessions pitch explanations and questions at the user's current level |
+| [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive sessions match the user's level and repair a message that did not land |
 
 ### [Commands](commands/)
 
@@ -235,7 +235,7 @@ Markdown files that modify Claude Code's system prompt to change its role, tone,
 
 | Style | Description |
 |-------|-------------|
-| [lean](output-styles/lean.md) | Terse by default — hard length caps, leads with the answer, holds its ground under pushback, expands only on request |
+| [lean](output-styles/lean.md) | Short replies in points, the point first, asking only what is the developer's to decide — holds its ground under pushback, expands only on request |
 
 ### [Scripts](scripts/)
 
@@ -368,3 +368,5 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 - [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments; approaches compared before choosing
 - [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over; structural checks shown to fail
 - [openai/plugins](https://github.com/openai/plugins) — story-anchored run-for-real verification and patch-risk analysis
+- [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) — replies that put the answer first and stay short
+- [alexgreensh/attention-span](https://github.com/alexgreensh/attention-span) — replies for a reader with little attention to spare, asking one thing at a time

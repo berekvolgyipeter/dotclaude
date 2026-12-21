@@ -166,7 +166,7 @@ expect_instructions() {
   for item in "$@"; do
     case "$item" in
       +*) grep -qF -- "${item#+}" "$file" 2>/dev/null || is_ok=0 ;;
-      -*) ! cat "$WORK/out/"*.md 2>/dev/null | grep -qF -- "${item#-}" || is_ok=0 ;;
+      -*) ! grep -qF -- "${item#-}" "$WORK/out/"*.md 2>/dev/null || is_ok=0 ;;
       *)
         file="$WORK/out/$item"
         grep -qxF -- "$file"$'\t'"$([ -f "$file" ] && wc -c <"$file" | tr -d ' ')" <<<"$OUT" || is_ok=0

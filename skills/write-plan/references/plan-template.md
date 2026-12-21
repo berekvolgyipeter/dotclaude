@@ -60,7 +60,7 @@ The load-bearing choices that constrain implementation, each as `<decision>: <ra
 
 ## Testing Strategy
 
-Which seams get tested (each with what it catches and misses) and the behaviors to verify *through the interface there* — a good test reads like a specification and survives an internal refactor. Name the behaviors that matter (critical paths, complex logic), not every edge case. Cite prior art: similar tests already in the codebase to mirror.
+Which seams get tested (each with what it catches and misses) and the behaviors to verify *through the interface there* — a good test reads like a specification and survives an internal refactor. Name the behaviors that matter (critical paths, complex logic), not every edge case. Cite prior art: similar tests already in the codebase to mirror. List each module left without tests, with why.
 
 When a design decision is a structural rule (which module may depend on which, what is defined in one place), add an automated check for it, and say which real or deliberately introduced mistake proves it fails: a check never seen failing may check nothing.
 
