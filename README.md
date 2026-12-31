@@ -10,117 +10,222 @@ Manage rules, skills, commands, agents, and hooks in one place instead of duplic
 
 ## SDLC Flow
 
+Takes a change from idea to checked result; each stage before Validate ends with a copyable command that starts the next.
+
 ```mermaid
 flowchart LR
-    Design[Design] -->|next-step line| Plan[Plan] -->|next-step line| Impl[Implement] -->|next-step line| Val[Validate]
-    Val --> Retro[Retro]
-    Retro -.->|next-step line| Design
-    Away{{"/away on"}} -.->|in an auto-mode session: runs each next-step line in a new background session| Plan
-    AwayNext{{"/away-next"}} -.->|after a stage you finished: runs its next-step line the same way| Plan
+    Design[Design] --> Plan[Plan] --> Impl[Implement] --> Val[Validate]
+    Val -->|you review<br/>and commit| Retro[Retro]
+    Retro -.-> Design
 ```
 
-Each finished stage ends with the command that starts the next one, in a copyable code block. With `/away` on, stages run on without you, up to validate, list what they decided alone, and end with a short handover for you to read on return. Finished a stage yourself? `/away-next` hands the rest over the same way.
+- **`/away`** — in an auto-mode session, the stages run on without you, up to validate, and end with a short handover.
+- **`/away-next`** — hands the rest over after a stage you finished yourself.
+- **Blue box**, in the diagrams below — a skill, or a step that uses the skill named in bold.
+- **Independent** — done by a fresh helper that gets none of the session's own reasoning.
+
+### Design
+
+Turns an idea into a design you understand, checked against the code.
+
+```mermaid
+flowchart LR
+    Idea([Idea]) --> Agree[agree goal<br/>and approach]
+    Agree --> Valid[agree how to<br/>validate it]
+    Valid --> Write["write and<br/>self-critique<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
+    Write --> Check[independent<br/>fact-check]
+    Check -->|flaws| Write
+    Check -->|nothing<br/>to fix| Docs([design.md,<br/>evidence.md])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+```
+
+- **Validation** — the scenarios **`validate`** will run later; their setup is tried before anything is built.
+- **Self-critique** — goal, weak spots, side effects, a simpler way.
 
 ### Planning
 
+Turns a design, a conversation or a clear request into a plan for the build.
+
 ```mermaid
 flowchart LR
-    Idea([Idea]) -->|clear enough| WP[write-plan]
-    Idea -->|naming or decisions to settle| Grill[grill-me]
-    Idea -->|find refactoring candidates| ICA[improve-codebase-architecture]
-    Idea -->|new project or change to an existing system| DC[design-change]
-    Grill -->|conversation, glossary, ADRs| WP
-    ICA -->|grilled candidate, glossary, ADRs| WP
-    DC -->|design.md, evidence.md| WP
-    WP --> Plan([plan.md in the change folder])
+    Idea([Idea]) -->|clear| WP["<b>write-plan</b>"]:::skill
+    Idea -->|still open| DC["<b>design-change</b>"]:::skill
+    Idea -->|decisions<br/>to settle| Grill["<b>grill-me</b>"]:::skill
+    Idea -->|refactoring| ICA["<b>improve-codebase-<br/>architecture</b>"]:::skill
+    DC --> WP
+    Grill --> WP
+    ICA --> WP
+    WP --> Plan([plan.md])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
 ```
+
+- **`grill-me` and `improve-codebase-architecture`** — also record settled terms and decisions in the project's docs.
+
+#### Writing the plan
+
+Researches the code, designs the modules and checks its own plan.
+
+```mermaid
+flowchart LR
+    In([Design or<br/>request]) --> Research[research the<br/>code and docs]
+    Research --> Mod["design the modules<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
+    Mod --> Write[write<br/>the plan]
+    Write --> Review[self-review]
+    Review -->|gaps| Write
+    Review --> Plan([plan.md])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+```
+
+- **`improve-codebase-architecture`** — runs only for modules no design has settled.
+- **Self-review** — goal, coverage, architecture, rules.
+- **You are asked** — with a design, only when it turns out not to work; without one, to confirm the goal and the architecture.
 
 ### Implementation
 
+Builds the change test-first and has it reviewed.
+
 ```mermaid
 flowchart LR
-    Ready([Ready to build]) -->|plan written| Impl[implement]
-    Ready -->|change settled in the conversation| Impl
-    Ready -->|short instruction| Impl
-    Ready -->|one behavior, test-first| TDD[tdd]
-    Impl -->|seams to test| TDD
-    Impl -->|stage, review, then review the fixes| CR[review-changes]
-    CR -->|findings, decided alone| Impl
-    Impl -->|deviations, skipped findings| Rec([Execution Record, or a list on request])
+    Ready([Plan or<br/>clear request]) --> Seq[order<br/>the work]
+    Seq --> Build["build test-first<br/><b>tdd</b>"]:::skill
+    Build --> Test[lint and<br/>tests]
+    Test --> CR["independent review<br/><b>review-changes</b>"]:::skill
+    CR -->|findings<br/>to fix| Build
+    CR --> Self[goal<br/>self-check]
+    Self --> Done([Change built])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
 ```
+
+- **One behavior only** — use **`tdd`** directly.
+- **Execution Record** — the plan notes where the build departed from it and which findings were skipped.
 
 ### Code Review
 
+Independent reviewers read a change line by line and report; they fix nothing.
+
 ```mermaid
 flowchart LR
-    Caller([implement, validate or developer]) -->|uncommitted · unstaged · pr · merge| RC[review-changes]
-    RC -->|added lines and risk| Depth{lite · standard · full}
-    Depth -->|lite| Alone[coordinator alone, as correctness and standards]
-    Depth -->|standard · full| Core[review-correctness · review-standards]
-    Depth -->|when the change touches them| Cond[review-security · review-tests]
-    Core -->|findings| Verify[dedupe, verify, check against glossary and ADRs]
-    Cond -->|findings| Verify
-    Verify -->|findings to judge| Caller
-    Alone -->|findings, already checked| Verify
+    subgraph Ind[independent reviewers]
+        Corr[correctness]
+        Std[standards]
+        Sec[security]
+        Tests[tests]
+    end
+    Change([Change]) --> Corr
+    Change --> Std
+    Change -.->|if touched| Sec
+    Change -.->|if touched| Tests
+    Corr --> Verify[check the<br/>findings]
+    Std --> Verify
+    Sec --> Verify
+    Tests --> Verify
+    Verify --> Out([Findings<br/>to judge])
 ```
+
+- **Correctness** — logic errors, edge cases, silent failures.
+- **Standards** — your coding rules, the repo's own, simplicity and design.
+- **Small, low-risk change** — one reviewer covers both correctness and standards.
+- **Check the findings** — duplicates and false ones are dropped, the rest is held against the glossary and ADRs.
+- **Scope** — uncommitted or unstaged work, a branch, or a merge's hand edits.
 
 ### Validation
 
+Checks a finished change against what it was for, and runs it for real.
+
 ```mermaid
 flowchart LR
-    Done([Change built]) -->|by implement or by hand| Val[validate]
-    Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
-    Checks -->|findings, decided alone| Fix[one round: a fresh fixer · lint and tests · look again at what failed]
-    Checks -->|a fix changes what the developer decides| Dev{developer: fix now · later · as-is}
-    Dev --> Fix
-    Fix -->|still failing, rounds left| Fix
-    Fix -->|limit reached, still making progress| More{developer: go on?}
-    More -->|yes| Fix
-    More -->|no| Last
-    Fix -->|nothing left to fix, or no progress| Last[failed fixes taken out · scenarios with an outdated result run once more · review-changes on unstaged work]
-    Checks -->|nothing to fix| Last
-    Last -->|results, open scenarios, every finding not fixed| Rep([validation.md in the change folder])
-    Rep -.->|result of a scenario the developer ran| Rep
+    subgraph Ind[independent checks]
+        Goal[goal and plan]
+        Design[design]
+        Run[run the<br/>scenarios for real]
+    end
+    Done([Change built]) --> Goal
+    Done -.->|with a plan<br/>or design| Design
+    Done --> Run
+    Goal --> Rounds[fix rounds]
+    Design --> Rounds
+    Run --> Rounds
+    Rounds --> Last["last look<br/><b>review-changes</b>"]:::skill
+    Last --> Rep([validation.md])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
 ```
+
+- **Scenarios** — the ones agreed in the design plus one of the check's own; without a design, the check picks them.
+- **Last look** — failed fixes come out, outdated scenarios run again, and the fixes get an independent code review.
+- **Left to you** — a scenario only you can run stays open until you give **`validate`** its result.
+
+#### Fix rounds
+
+Fixes what the checks found, in a limited number of rounds.
+
+```mermaid
+flowchart LR
+    Find([Findings]) --> Fix["a fresh fixer fixes<br/><b>tdd</b>"]:::skill
+    Fix --> Test[lint, tests, and an<br/>independent look again]
+    Test -->|still failing| Fix
+    Test -->|fixed, or<br/>rounds end| Last([Last look])
+    classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+```
+
+- **You are asked** — when a fix changes something you decide, or when the rounds run out while still making progress.
 
 ### Retro
 
+Looks back over past sessions and reports the problems you agree on.
+
 ```mermaid
 flowchart LR
-    Start([reminder or developer]) --> Retro[retro]
-    Retro --> Helpers[human, harness and away helpers]
-    Helpers -->|findings| Check[checked against the session record, root cause found]
-    Check -->|high problems, one at a time| Agree{developer: confirm · correct · reject}
-    Agree --> Report([report in ~/.claude/retros])
-    Check -->|away findings, as judged| Report
-    Report -.->|when the developer wants| Design[design-change]
+    Past([Past sessions]) --> Human[your feedback<br/>and questions]
+    Past --> Harness[friction in<br/>the setup]
+    Past --> Away[away runs]
+    Human --> Check[check the record,<br/>find the root cause]
+    Harness --> Check
+    Away --> Check
+    Check --> Agree{you agree?}
+    Agree --> Report([report])
+    Check -->|away findings,<br/>as judged| Report
 ```
+
+- **You are asked** — about the high problems only, one at a time; away findings go in the report without asking.
+- **Next** — **`design-change`** can take the report and fix the setup itself.
 
 ## Runtime Flow
 
+What the hooks do while Claude works.
+
+### Every session
+
+Checks Claude's commands and finished work.
+
 ```mermaid
 flowchart LR
-    Start([Session start]) --> Notice[SessionStart hook]
-    Notice -->|excluded commands to Claude · retro due reminder to you| Claude
-    User([User prompt]) --> Expand[UserPromptExpansion hook<br/>/away switch · /away-next]
-    Expand --> Submit[UserPromptSubmit hook]
-    Submit -->|while away: away line to you, note to Claude| Claude
-    Claude -->|tool call| Pre[PreToolUse hook - Bash]
-    Pre -->|deny mixed excluded commands| Tool[Tool execution]
-    Claude -.->|permission request| Guard[PermissionRequest hook<br/>away guard]
-    Guard -->|while away: skip or decide, and note it| Claude
-    Tool --> Claude
-    Claude -.-> Stop[Stop hook<br/>lint + test]
-    Stop -->|pass| Done([Turn ends])
+    Start([Session start]) -->|notices| Claude[Claude]
+    Claude -->|Bash call| Pre[command check]
+    Pre --> Claude
+    Claude -->|reply ends| Stop[lint + test]
     Stop -->|fail| Claude
-    Claude -.->|reply ends| Answer[Stop hook<br/>away answer]
-    Answer -->|while away: a question| Claude
-    Answer -->|away off · stuck| Done
-    Claude -.->|reply ends in a stage skill| Check[Stop hook<br/>away check]
-    Check -->|while away: own next-step line| Next([next stage, new background session])
+    Stop -->|pass| Done([Turn ends])
 ```
 
-*Excluded commands run outside the sandbox, but only when called alone.*
+- **Notices** — tell Claude the excluded commands, and remind you when a retro is due.
+- **Command check** — refuses an excluded command mixed with others: it runs outside the sandbox only when called alone.
+
+### Away mode
+
+Keeps the work going while you are away.
+
+```mermaid
+flowchart LR
+    A(["/away"]) --> Switch[switch] --> A2[away mode on or off]
+    B([you send a prompt]) --> Signal[signal] --> B2[reminds you<br/>and Claude]
+    C([permission request]) --> Guard[guard] --> C2[refused: Claude skips<br/>or decides, and notes it]
+    D([reply ends]) --> Answer[answer] --> D2[question: Claude decides<br/>itself · otherwise: stops]
+    E([stage ends]) --> Check[check] --> E2[next stage starts<br/>in a new session]
+    F(["/away-next"]) --> Next[next] --> E2
+```
+
+- **Middle column** — the hooks, all in [away.sh](hooks/away.sh).
+- **`/away-next`** — also works with away mode off, but only in an auto-mode session.
 
 ## Principles
 
