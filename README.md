@@ -70,10 +70,17 @@ flowchart LR
 flowchart LR
     Done([Change built]) -->|by implement or by hand| Val[validate]
     Val -->|goal, plan, design, diff| Checks[goal and plan · design · run it for real]
-    Checks -->|findings, decided alone| Fix[one fix round · rechecks · review-changes on unstaged work]
+    Checks -->|findings, decided alone| Fix[one round: a fresh fixer · lint and tests · look again at what failed]
     Checks -->|a fix changes what the developer decides| Dev{developer: fix now · later · as-is}
     Dev --> Fix
-    Fix -->|every finding not fixed, with its reason| Rep([validation.md in the change folder])
+    Fix -->|still failing, rounds left| Fix
+    Fix -->|limit reached, still making progress| More{developer: go on?}
+    More -->|yes| Fix
+    More -->|no| Last
+    Fix -->|nothing left to fix, or no progress| Last[failed fixes taken out · scenarios with an outdated result run once more · review-changes on unstaged work]
+    Checks -->|nothing to fix| Last
+    Last -->|results, open scenarios, every finding not fixed| Rep([validation.md in the change folder])
+    Rep -.->|result of a scenario the developer ran| Rep
 ```
 
 ### Retro
@@ -126,7 +133,7 @@ The engineering skills rest on these tenets:
 - **Domain-grounded** — the project's glossary and recorded decisions.
 - **Evidence over speculation** — explore the code and research before designing.
 - **Goal-anchored** — every step serves the user's real goal, not only the literal request.
-- **Validate continuously** — no stage hands off unchecked work.
+- **Validate continuously** — no stage hands off unchecked work, and what proves a change works is agreed before it is built.
 - **Human-first** — every session pitched at the user's level of understanding.
 
 **Self-improving harness.** `retro` judges past sessions and reports the problems you agree on, in your own words, and how away runs went, for a design session to fix, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
@@ -161,6 +168,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
 | [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
+| [shared/proof-list.md](shared/proof-list.md) | What proves a change works: how its scenarios are chosen, their setup tried, and what must never be run |
 | [shared/away-mode.md](shared/away-mode.md) | What away mode allows and never allows, the decided-while-away list, and the short handover the developer reads on return |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive sessions match the user's level and repair a message that did not land |
 
@@ -181,11 +189,11 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [learn](skills/learn/SKILL.md) | Background capture of lessons from the current session and its permission prompts, left as uncommitted edits |
 | [tdd](skills/tdd/SKILL.md) | Test-driven development with the red-green loop |
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
-| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for a new project or a change to an existing system into a checked design, chosen from compared approaches and written up as plain-language design docs before planning |
+| [design-change](skills/design-change/SKILL.md) | Turn a rough idea for a new project or a change to an existing system into a checked design, chosen from compared approaches, with how to prove it agreed, and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
 | [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
-| [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, and run it for real, before the diff review |
+| [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, run its agreed scenarios for real, and have what fails fixed in a limited number of rounds, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, and how away runs went |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with the risks from every validated change on the branch |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
@@ -356,17 +364,18 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 
 - [coleam00/context-engineering-intro](https://github.com/coleam00/context-engineering-intro) — inspiration for some commands and rules
 - [trailofbits/claude-code-config](https://github.com/trailofbits/claude-code-config) — security and privacy focused settings
-- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons; approaches laid out before one is chosen, a non-obvious one among them, and smells decided by their condition
+- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons; approaches laid out before one is chosen, a non-obvious one among them, and smells decided by their condition; scenarios that wait for a person
 - [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning and implementation practices; independent review that sees only the change and its contract
 - [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns; interface-as-contract documentation
 - [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; approaches compared before choosing; fix now, later or as-is triage; feedback signals in the developer's words
-- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings that cite a rule or are left out as taste, hand-synced pairs as leakage, structural rules turned into checks
-- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; a verdict per learning before anything is written
+- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings that cite a rule or are left out as taste, hand-synced pairs as leakage, structural rules turned into checks; setup tried up front, and a fresh fixer each round
+- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; a verdict per learning before anything is written; a fixer that may not change the pass conditions, and a stop after rounds without progress
 - [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; steps that changed nothing, as removal candidates; structural checks shown to fail
 - [ghostsecurity/skills](https://github.com/ghostsecurity/skills) — codebase exploration heuristics
 - [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis patterns; walking the diff in reading order
-- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop; session analysis by independent checks citing session moments; approaches compared before choosing
+- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop that looks again only at what is open, with a deciding session that never fixes; session analysis by independent checks citing session moments; approaches compared before choosing
 - [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over; structural checks shown to fail
+- [Anthropic: harness design for long-running apps](https://www.anthropic.com/engineering/harness-design-long-running-apps) — what proves a change agreed before it is built, judged by a separate checker
 - [openai/plugins](https://github.com/openai/plugins) — story-anchored run-for-real verification and patch-risk analysis
 - [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) — replies that put the answer first and stay short
 - [alexgreensh/attention-span](https://github.com/alexgreensh/attention-span) — replies for a reader with little attention to spare, asking one thing at a time

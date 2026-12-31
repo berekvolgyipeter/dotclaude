@@ -80,7 +80,15 @@ For a new project with no code yet, skip the steps and design doc sections about
 - When the code cannot answer (runtime behaviour, team knowledge), draft short questions for the person who knows,
   in the language the user uses with them, and treat the answers as input to check, not as facts.
 
-### 3. Write the design docs
+### 3. Agree how the change is proven
+
+Once the approach is settled, build the proof list by `~/.claude/shared/proof-list.md`, its setups tried. Then show the
+whole list and ask for a yes to it.
+
+When a later change to the design touches a scenario or its setup, update the list, have a changed setup tried again and
+show the user what changed.
+
+### 4. Write the design docs
 
 Write when the user asks, or when the design has settled enough that writing it down helps. One design doc and one
 evidence file per repo the change touches, named per the Change folder section, the design docs linked to each other.
@@ -95,7 +103,8 @@ Structure:
 6. What we will change (decisions, each with its one-line why)
 7. Not now (what was considered and set aside, and why)
 8. What does not change
-9. Open questions
+9. How we prove it (the proof list)
+10. Open questions
 
 Keep it for humans:
 
@@ -112,11 +121,12 @@ Keep it for humans:
   decision made stale; do not leave both versions.
 - When a design is dropped, move its documents to an `archived/` folder instead of deleting them.
 
-### 4. Critique your own design — every round
+### 5. Critique your own design — every round
 
 After every design change, before the user has to ask, run this review:
 
 - **Goal:** what does the design achieve, and does it reach the user's actual goal? Say plainly what it does not do.
+- **Proof:** would a build that misses the goal fail one of the scenarios in the proof list? If not, which is missing?
 - **Weak spots:** where it breaks, under which load, input or deployment.
 - **Side effects:** who else is affected — other callers of the same service, other teams, operators, monitoring,
   older clients. A change made for one caller often lands on all of them.
@@ -139,7 +149,7 @@ what they decide. Repeat until a round finds nothing worth fixing and the open-q
 **Stop after three rounds** that each still find substantive issues. Hand the situation to the user instead of
 looping: the design may be too big for one change and want splitting, or a trade-off needs their call.
 
-### 5. Validate against the code
+### 6. Validate against the code
 
 When the user asks, or before calling the design done: hand the design doc to an **independent subagent** with the
 repo paths and ask it to check first whether the design reaches its stated goal, then fact-check every claim about
@@ -159,11 +169,12 @@ Sort each finding and act on it as `~/.claude/shared/finding-sorts.md` says, whi
 
 If two validation rounds bring findings but nothing actionable, stop validating.
 
-### 6. Hand off
+### 7. Hand off
 
 The design is ready when the user has settled the architecture, the design docs have no open questions, the last
-critique round found nothing to fix and the validation is applied. Then check understanding: write
-back a short summary — goal, who it serves, what success looks like, the key constraints, the qualities that matter,
+critique round found nothing to fix, the validation is applied, and the user has agreed the proof list, with the setup
+of every agent scenario tried or marked "Untried:". Then check understanding: write back a short
+summary — goal, who it serves, what success looks like, the key constraints, the qualities that matter,
 what is out of scope — and ask the user to confirm it. Only an explicit "yes" counts; "sounds good" or "whatever you
 think" means something is still unclear, so ask which part. Write the confirmed summary into each design doc's Goal
 section, so later stages read it there. While away mode is on, skip the confirmation: write the summary into each Goal

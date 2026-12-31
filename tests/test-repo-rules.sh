@@ -6,7 +6,8 @@
 # the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
 # deciding alone on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a
 # project's instructions win, what to run for a missing lint or test target, the reply length limit, the one-question
-# rule, what the developer decides and which modules get tests.
+# rule, what the developer decides, which modules get tests, how many rounds a change deserves, the most rounds it
+# may get, how to choose a scenario and what must never be run.
 
 set -uo pipefail
 
@@ -143,6 +144,11 @@ single_home "the one-question rule" output-styles/lean.md \
 single_home "what the developer decides" output-styles/lean.md 'an agreed interfac[e]|hard[ -]to[ -]und[o]' '' \
   '^- anything hard to und[o]'
 single_home "which modules get tests" skills/tdd/SKILL.md 'really problemati[c]'
+single_home "how many rounds a change deserves" skills/validate/SKILL.md \
+  'hard to predic[t]|to predict without runnin[g]'
+single_home "the most rounds a change may get" skills/validate/SKILL.md 'five is the mos[t]'
+single_home "how to choose a scenario" shared/proof-list.md 'paths a user take[s]'
+single_home "what must never be run" shared/proof-list.md 'effect cannot be undon[e]'
 
 if [ "$FAILS" -ne 0 ]; then
   echo "$FAILS failed"
