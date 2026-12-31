@@ -2,11 +2,9 @@
 
 Shared [Claude Code](https://docs.anthropic.com/en/docs/claude-code) configuration repo, symlinked into `~/.claude/` so edits here propagate to every project automatically.
 
-Manage rules, skills, commands, agents, and hooks in one place instead of duplicating them across every project.
-
 > **Note:** This repo contains scripts that modify files on your system. Please review the contents before use.
 >
-> **Platform:** Only tested and developed on macOS. Linux may work but is untested; Windows is not supported.
+> **Platform:** Only tested and developed on macOS.
 
 ## SDLC Flow
 
@@ -253,7 +251,7 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | Do only what is requested, answer questions and handle blocked commands, no guessing (use tools to find evidence), consistency, fail-safe shell commands, check-before-implementing, docs sync, commit messages, stay in the current repo, project level by default for Claude setup, rules awareness |
+| [general.md](rules/general.md) | Always | How Claude behaves in every project: scope, evidence over guessing, blocked commands, docs and commits |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
@@ -338,8 +336,8 @@ Event-driven shell scripts registered in `settings.json`, or in an agent's or sk
 |------|-------|-------------|
 | [excluded-commands.sh](hooks/excluded-commands.sh) | `SessionStart`, `PreToolUse` | Keeps each sandbox-excluded command alone in its Bash call, where it runs outside the sandbox |
 | [retro-reminder.sh](hooks/retro-reminder.sh) | `SessionStart` | Reminds at session start when no full retro ran recently; `DOTCLAUDE_RETRO_REMINDER_DAYS` sets how many days count as recent, `0` turns it off |
-| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs the `lint` and `test` targets (`make` or `task`) in each repo edited in the turn, blocking on failures or missing targets and showing a missing target's near matches; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
-| [away.sh](hooks/away.sh) | `UserPromptExpansion`, `UserPromptSubmit`, `PermissionRequest`, `Stop` (also in stage skills) | Away mode: the `/away` switch, `/away-next`, the away line, the permission guard, and the end-of-reply checks that answer questions and start the next stage; `DOTCLAUDE_AWAY_MARKER_DAYS`, `DOTCLAUDE_AWAY_MAX_CONTINUATIONS` |
+| [lint-and-test.sh](hooks/lint-and-test.sh) | `Stop` | Runs lint and tests in each repo edited in the turn, blocking on failures or missing targets; `DOTCLAUDE_DISABLE_AUTO_LINT` / `DOTCLAUDE_DISABLE_AUTO_TEST` set to `1`/`true` skip them |
+| [away.sh](hooks/away.sh) | `UserPromptExpansion`, `UserPromptSubmit`, `PermissionRequest`, `Stop` (also in stage skills) | Runs away mode; `DOTCLAUDE_AWAY_MARKER_DAYS`, `DOTCLAUDE_AWAY_MAX_CONTINUATIONS` |
 | [review-read-only.sh](hooks/review-read-only.sh) | `PreToolUse` (review agents) | Lets the review agents run only their read commands, so a review never writes |
 
 ### [Output Styles](output-styles/)
@@ -372,13 +370,12 @@ Shared permissions, preferences, and security posture. Built for auto mode: the 
 - **No phoning home** — telemetry and error reporting are off.
 - **Docker is the exception** — it runs outside the sandbox and only auto mode judges it, so a container can reach secrets and the machine that the lines above keep from Claude.
 
-Only a listed set of tools that can't work inside the sandbox, plus single commands you approve per project, run outside it — Claude can't take a command out of the sandbox without your approval — and Claude's package caches are kept separate from yours. This repo's linked config is readable without a prompt and from the sandbox in any project, and skill reference repos are writable from it too, so their maintenance scripts run anywhere.
+Only a listed set of tools that can't work inside the sandbox, plus single commands you approve per project, run outside it. Claude's package caches are kept separate from yours. From any project, this repo's linked config is readable without a prompt, and skill reference repos are writable.
 
 ## Setup
 
 ### Prerequisites
 
-- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed
 - `jq`, `perl` and `python3`, which the hooks run; without `jq` the review agents' guard blocks every command
 - Recommended: `lint` and `test` targets in each project's `Makefile` or `Taskfile`, which the Stop hook runs after edits; without them, Claude is shown the similarly named targets and told what to run instead
 
@@ -440,11 +437,9 @@ project/.claude/
 
 ### Editing workflow
 
-Because the entries in `~/.claude/` are symlinks into this repo, editing any file in `~/.claude/rules/`, `~/.claude/skills/`, etc. is editing the real file here. Changes are immediately visible in all projects.
+Because the entries in `~/.claude/` are symlinks into this repo, editing any file in `~/.claude/rules/`, `~/.claude/skills/`, etc. is editing the real file here.
 
 Create **new** top-level entries (a rule, skill, agent, hook, …) in this repo, not under `~/.claude/` — a file created there is not in the repo. Link them with `make install`.
-
-Commit and push from this repo to version-control shared config. No need to touch project repos when updating shared configuration.
 
 ## Development
 
@@ -469,17 +464,17 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 
 - [coleam00/context-engineering-intro](https://github.com/coleam00/context-engineering-intro) — inspiration for some commands and rules
 - [trailofbits/claude-code-config](https://github.com/trailofbits/claude-code-config) — security and privacy focused settings
-- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, code review, validation, planning and implementation practices; settled decisions kept from reviewers and applied to their findings afterwards; multi-session retro with generalist helpers batched by session; causes checked against git history, and problems agreed with reasons; approaches laid out before one is chosen, a non-obvious one among them, and smells decided by their condition; scenarios that wait for a person
-- [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning and implementation practices; independent review that sees only the change and its contract
-- [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns; interface-as-contract documentation
-- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review pattern; approaches compared before choosing; fix now, later or as-is triage; feedback signals in the developer's words
-- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings that cite a rule or are left out as taste, hand-synced pairs as leakage, structural rules turned into checks; setup tried up front, and a fresh fixer each round
-- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; a verdict per learning before anything is written; a fixer that may not change the pass conditions, and a stop after rounds without progress
-- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills, planning and implementation practices; code smell baseline and one-way-door risk in review; steps that changed nothing, as removal candidates; structural checks shown to fail
+- [EveryInc/compound-engineering-plugin](https://github.com/EveryInc/compound-engineering-plugin) — naming conventions, planning, implementation, code review, validation and retro practices
+- [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) — planning, implementation and independent review practices
+- [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns, interface documentation
+- [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review, comparing approaches, triage and feedback signals
+- [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings, structural checks and fix rounds
+- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; learning verdicts and fix-round limits
+- [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills; planning, implementation and review practices
 - [ghostsecurity/skills](https://github.com/ghostsecurity/skills) — codebase exploration heuristics
-- [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis patterns; walking the diff in reading order
-- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices; bounded fix loop that looks again only at what is open, with a deciding session that never fixes; session analysis by independent checks citing session moments; approaches compared before choosing
-- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis around the one fact a change is safe because of; context the developer handed over; structural checks shown to fail
+- [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis, diff reading order
+- [obra/superpowers](https://github.com/obra/superpowers) — planning and implementation practices, bounded fix loop, session analysis
+- [backnotprop/pstack](https://github.com/backnotprop/pstack) — blast-radius risk analysis, structural checks
 - [Anthropic: harness design for long-running apps](https://www.anthropic.com/engineering/harness-design-long-running-apps) — what proves a change agreed before it is built, judged by a separate checker
 - [openai/plugins](https://github.com/openai/plugins) — story-anchored run-for-real verification and patch-risk analysis
 - [ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) — replies that put the answer first and stay short
