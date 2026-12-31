@@ -49,4 +49,4 @@ Details: <links to away.md and validation.md>
 ```
 
 - At most 10 lines, in plain words: no file, function or tool names, no jargon, no line numbers.
-- Under Needs you, put only what goes wrong if left alone — a guess that costs something if wrong, a step skipped because it needed the developer's yes (a commit, a push, a permission), a failure — worst first, at most five; "Nothing." when there is none. A decision that needs no check stays in the list only.
+- Under Needs you, put only what goes wrong if left alone — a guess that costs something if wrong, a step skipped because it needed the developer's yes (a commit, a push, a permission), a scenario left for the developer to run, a failure — worst first, at most five; "Nothing." when there is none. A decision that needs no check stays in the list only.

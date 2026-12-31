@@ -1,8 +1,8 @@
 # Validation Report Template
 
 The shape of the validation report, read by the developer before the diff review. Keep exactly as shown: the Branch
-line, the Verdict's opening words, the Evidence, Risk and Deferred headings, and each scenario heading's
-`#### <scenario> — <result>` form.
+line, the Verdict's opening words, the Rounds used line, the Evidence, Risk and Deferred headings, and each scenario
+heading's `#### <scenario> — <result>` form.
 
 <report-template>
 
@@ -12,17 +12,27 @@ line, the Verdict's opening words, the Evidence, Risk and Deferred headings, and
 
 ## Verdict
 
-<Goal reached | Goal partly reached | Goal not reached> — one or two sentences on why, naming any scenario that failed
-or was blocked.
+<Goal reached | Goal partly reached | Goal not reached> — one or two sentences on why, naming any scenario that failed,
+was blocked or is still open. At most "Goal partly reached" while an agreed scenario is open, blocked or failed.
+
+**Rounds used:** <n> of <limit>, <why this limit> — <why they ended>
 
 ## Evidence
 
-One block per scenario, as the run check reported it:
+One block per scenario that ran, as the run check last reported it:
 
 #### <scenario> — <Pass|Fail|Blocked>
 **How real:** <real app | command line | script through the interface>
 **Ran:** <command or steps, secrets and personal data `<redacted>`>
 **Output:** <trimmed output, secrets and personal data `<redacted>`>
+
+One block per scenario left to the developer, until they give its result:
+
+#### <scenario> — Open
+**Do:** <steps>
+**Passes when:** <pass condition>
+
+**Not run again after the last fix:** <scenarios, or "none">
 
 ## Risk
 
@@ -45,19 +55,31 @@ One block per scenario, as the run check reported it:
 
 Every actionable finding, with its outcome:
 
-- #<n> <one line> — <fixed | deferred | deferred, fix failed: <what is still wrong> | deferred, needs agreement: <what
-  it would change> | deferred, there before the fixes: <failure> | not fixed: <reason> | as-is: <the developer's
-  reason>>
+- #<n> <one line> — <fixed | deferred | deferred, fix failed: <what is still wrong> | deferred, fix failed: <what is
+  still wrong>; stays in with #<n> | deferred, needs agreement: <what it would change> | deferred, there before the
+  fixes: <failure> | not fixed: <reason> | as-is: <the developer's reason>>
 
 Every finding dropped in sorting, with its reason:
 
 - <one line> — <misread: … | trade-off: <what accepted it> | noise: …>
 
+## Fixes made
+
+- #<n>: <what> — <why> — <cost if wrong>
+
 ## Deferred
 
 - [ ] <finding> — `<path>:<line> | <failing command>`
+- [ ] The pass condition of <scenario> looks wrong — <why>
 
 </report-template>
 
-Leave out Deferred when nothing was deferred. When nothing needs a careful read, replace the Read list with
+A result the developer gives turns its scenario's Open or Blocked block into a Pass or Fail block in the usual form, with "run by
+the developer, <YYYY-MM-DD HH:MM>" as How real, the steps as Ran, and their own words as Output.
+
+"Not run again after the last fix" names every agent scenario whose latest run came before a fixer's last edit, whether
+that edit made a fix or took one out.
+
+Leave out Fixes made when there is a plan, whose Execution Record holds the fixes, or when no fix stayed in. Leave out
+Deferred when nothing was deferred. When nothing needs a careful read, replace the Read list with
 "Nothing needs a careful read."

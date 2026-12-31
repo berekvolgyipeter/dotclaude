@@ -25,7 +25,7 @@ Name the folder with a zero-padded sequential number followed by a kebab-case sl
 Every file in it covers exactly one repo. When the change touches one repo:
 
 - `design.md` — the design doc
-- `evidence.md` — code facts with `file:line` evidence, gathered while designing
+- `evidence.md` — code facts with `file:line` evidence, gathered while designing, and the setup notes of the proof list
 - `plan.md` — the implementation plan
 - `validation.md` — the validation report of the finished change
 - `away.md` — the decided-while-away list: every assumption taken and step skipped while away mode was on
