@@ -33,4 +33,4 @@ For commands, also check what skill-creator won't cover:
 - `$ARGUMENTS` is used in the body if it receives a file reference
 - `allowed-tools` only lists what the body actually calls
 
-Report each finding in the shape `~/.claude/skills/review-changes/references/finding.md` defines, worst first. Keep it short.
+Report each finding in the shape `~/.claude/shared/finding-shape.md` defines, worst first. Keep it short.

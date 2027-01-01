@@ -56,7 +56,7 @@ Include only when the plan creates new folders. A folder tree of the new layout,
 
 ## Key Decisions
 
-The load-bearing choices that constrain implementation, each as `<decision>: <rationale>`. Include only what shapes the work: schema changes, API contracts, architectural decisions, a developer's clarification, an existing pattern being mirrored. Respect documented ADRs; flag and justify any decision that reopens one. Link an ADR recorded for this change instead of restating it.
+The load-bearing choices that constrain implementation, each as `<decision>: <rationale>`. Include only what shapes the work: schema changes, API contracts, architectural decisions, an answer the developer gave, an existing pattern being mirrored. Mark such an answer as the developer's, and as a departure from the design where it is one. Respect documented ADRs; flag and justify any decision that reopens one. Link an ADR recorded for this change instead of restating it.
 
 ## Testing Strategy
 
@@ -78,6 +78,6 @@ Include when material. Research URLs and library gotchas (the *why*, not just th
 
 ## Execution Record
 
-Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and whether the goal is reached.
+Left out when planning; written during execution. Each call made for the user as it happens — a deviation, a deferred item's answer, a skipped review finding, something considered and not built — as `<what> — <why> — <cost if wrong>`, then a closing `Complete` entry with the final test and lint results and any requirement not built.
 
 </plan-template>

@@ -10,6 +10,7 @@ Placeholders — replace each with its value or text:
 - `{{FINDINGS}}` — the findings to fix, or "None". Each comes word for word with its number and its proof: the code or
   output behind it, for a failed scenario its whole block and pass condition, for one that came back what the last look
   or the lint and test run showed. When the developer answered on it, add their answer, word for word.
+- `{{EARLIER_FIXES}}` — the lines of the earlier report's Fixes made that still stand, each with the date of its run, or "None".
 - `{{TAKE_OUT}}` — the fixes to take out, as finding numbers with the folders of their records, or "None".
 - `{{RECORDS}}` — the folder that holds the records of this run's fixers.
 - `{{RECORD}}` — this fixer's own folder inside it for its diffs, new and empty, such as `fixer-2`.
@@ -25,8 +26,11 @@ Placeholders — replace each with its value or text:
 >
 > <findings_to_fix>{{FINDINGS}}</findings_to_fix>
 > <fixes_to_take_out>{{TAKE_OUT}}</fixes_to_take_out>
+> <earlier_fixes>{{EARLIER_FIXES}}</earlier_fixes>
 >
-> Read the goal, the plan and the design first, so that no fix undoes something agreed. `{{RECORDS}}` holds what
+> Read the goal, the plan and the design first, so that no fix undoes something agreed. The earlier
+> fixes come from past runs and still stand, and their numbers belong to those runs, not to the findings above: undo one
+> only when a finding is about it. `{{RECORDS}}` holds what
 > earlier fixers did, their diffs in a folder each and their replies in `replies/`: for a finding one of them tried, read
 > their reply and diffs, then build on that fix or replace it.
 >

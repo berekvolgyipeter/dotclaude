@@ -65,7 +65,10 @@ Every finding dropped in sorting, with its reason:
 
 ## Fixes made
 
+Every fix that stands, this run's first, then those of earlier runs with the date of their run:
+
 - #<n>: <what> — <why> — <cost if wrong>
+- <YYYY-MM-DD> #<n>: <what> — <why> — <cost if wrong>
 
 ## Deferred
 
@@ -80,6 +83,6 @@ the developer, <YYYY-MM-DD HH:MM>" as How real, the steps as Ran, and their own 
 "Not run again after the last fix" names every agent scenario whose latest run came before a fixer's last edit, whether
 that edit made a fix or took one out.
 
-Leave out Fixes made when there is a plan, whose Execution Record holds the fixes, or when no fix stayed in. Leave out
-Deferred when nothing was deferred. When nothing needs a careful read, replace the Read list with
-"Nothing needs a careful read."
+A fix carried over from an earlier report keeps its date; one that has none yet gets that report's Date. Leave out Fixes
+made when no fix stands. Leave out Deferred when nothing was deferred. When nothing needs a careful read, replace the
+Read list with "Nothing needs a careful read."

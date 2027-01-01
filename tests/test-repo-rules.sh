@@ -2,12 +2,13 @@
 # Checks this repo's own rules that a script can verify: every command opts out of model invocation, every linked entry
 # is named in README.md, every linked entry is installed in ~/.claude/, every review agent runs the read-only guard,
 # every stage skill runs the away check for its own stage, the settings deny Claude's file tools the away marker folder
-# and run the /away switch, the away line, the away answer and the away guard, each design smell is defined in one file,
+# and run the /away switch, the away line, the away answer and the away guard, no file reads inside a skill it does not
+# belong to, each design smell is defined in one file,
 # the commit message rules are defined in one file, and so are the per-repo change-folder file names, the rule for
 # deciding alone on sorted findings, the project-instruction folders, the default-branch lookup, the rule for when a
 # project's instructions win, what to run for a missing lint or test target, the reply length limit, the one-question
-# rule, what the developer decides, which modules get tests, how many rounds a change deserves, the most rounds it
-# may get, how to choose a scenario and what must never be run.
+# rule, what the developer decides, which modules get tests, the shape of a finding, the responsibility lines, how many
+# rounds a change deserves, the most rounds it may get, how to choose a scenario and what must never be run.
 
 set -uo pipefail
 
@@ -80,6 +81,27 @@ jq -e '.hooks.PermissionRequest[].hooks[] | select((.command // "") | endswith("
   "$REPO_DIR/settings.json" >/dev/null || away_hooks+="no away.sh guard on PermissionRequest"
 check "settings run the /away switch, the away line, the away answer and the away guard" "$away_hooks"
 
+# A skill's folder is its own: only the skill and its helper agents may name a path inside it. What several modules read
+# lives in shared/.
+skill_names="$(for d in "$REPO_DIR"/skills/*/; do basename "$d"; done | paste -sd '|' -)"
+foreign_reads=""
+hits="$(git -C "$REPO_DIR" grep --untracked -InoE "(skills|\.\.)/($skill_names)/[^][:space:]\`\"'()<>]*" -- \
+  skills commands agents shared rules output-styles)"
+[ $? -le 1 ] || foreign_reads="git grep failed; "
+[ -n "$hits" ] || foreign_reads+="the search found no path into a skill, not even a skill's own; "
+while IFS=: read -r file line path; do
+  [ -n "$file" ] || continue
+  case "$file" in
+    skills/*) owner="${file#skills/}" owner="${owner%%/*}" ;;
+    agents/review/*) owner="review-changes" ;;
+    agents/retro/*) owner="retro" ;;
+    *) owner="" ;;
+  esac
+  target="${path#skills/}" target="${target#../}"
+  [ "${target%%/*}" = "$owner" ] || foreign_reads+="$file:$line $path; "
+done <<<"$hits"
+check "no file reads inside a skill it does not belong to" "$foreign_reads"
+
 # The guide defines a smell as a "- **Name** —" item; no other file may, bulleted or numbered. Naming one in prose is
 # fine.
 guide="shared/codebase-design.md"
@@ -141,9 +163,11 @@ single_home "the one-question rule" output-styles/lean.md \
   '(one|two|three|several) question[s]?|asked togethe[r]|(one|single)( opening)? messag[e]' \
   agents/retro/retro-human.md '^- Ask at most one questio[n] per message'
 # A file that uses one of these phrases holds its own list of when to ask the developer.
-single_home "what the developer decides" output-styles/lean.md 'an agreed interfac[e]|hard[ -]to[ -]und[o]' '' \
+single_home "what the developer decides" rules/general.md 'an agreed interfac[e]|hard[ -]to[ -]und[o]' '' \
   '^- anything hard to und[o]'
-single_home "which modules get tests" skills/tdd/SKILL.md 'really problemati[c]'
+single_home "which modules get tests" shared/test-picks.md 'reliably catch a brea[k]'
+single_home "the shape of a finding" shared/finding-shape.md 'CRITICAL[|]HIGH|crashes, security hole[s]'
+single_home "the responsibility-lines step" shared/codebase-design.md 'responsibility before the chang[e]'
 single_home "how many rounds a change deserves" skills/validate/SKILL.md \
   'hard to predic[t]|to predict without runnin[g]'
 single_home "the most rounds a change may get" skills/validate/SKILL.md 'five is the mos[t]'

@@ -41,22 +41,13 @@ Between tool calls, write one short line or nothing.
 - Two topics in one reply each get their own heading, with clear space between them.
 - Repeat the goal only when it may be lost: a new topic, a finished task, a decision.
 
-## What the developer decides
-
-- the goal and the scope;
-- what they get;
-- the architecture: the main parts, what each is responsible for, how they work together;
-- anything hard to undo.
-
-Decide the rest yourself and note it where the work is recorded.
-
 ## Questions
 
 - Ask at most one question per message, at the end.
-- Ask only about something the developer decides, unless they asked to be questioned. Find facts yourself.
+- Ask only about something under "What the Developer Decides" in the general rules, unless they asked to be questioned. Find facts yourself.
 - With several open, ask them one after the other, the costliest first.
 - Say what it decides, why it matters and what each option means, and recommend an answer that a plain "yes" accepts. A question they can't answer at their level is not ready yet.
-- When the decision is big or hard to undo, name its main risk in one line right above the question.
+- When the decision is big or can't be taken back, name its main risk in one line right above the question.
 
 ## Finished tasks
 
