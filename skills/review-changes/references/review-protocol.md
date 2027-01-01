@@ -103,7 +103,8 @@ interface it uses — and give every focus one subagent per batch.
 Read `~/.claude/skills/review-changes/references/reviewer-brief.md`, `~/.claude/agents/review/review-correctness.md`
 and `~/.claude/agents/review/review-standards.md`, and follow them as both reviewers at once: every changed file,
 every dimension of both focuses, with the Standards from Step 1 and "security, tests" as the focuses not running.
-Dispatch no subagent.
+Dispatch no subagent. Write the responsibility lines the standards focus asks for while you work, before you judge the
+design smells.
 
 ### Standard and full: dispatch review subagents
 
@@ -131,14 +132,19 @@ For each changed file, check whether documentation needs to be updated:
 
 ## Step 5: Consolidate Findings
 
-Collect all findings — the subagents' reports or your own, and the Step 4 documentation findings — and:
+Collect all findings — the subagents' reports or your own, and the Step 4 documentation findings. Leave out the
+responsibility lines: they are how a reviewer finds whose job each addition is, not a result. Then:
 
 1. **Deduplicate** — merge findings that reference the same location or the same problem; keep the clearest wording
-   and the highest severity.
+   and the highest severity. An Overreach finding that a module does another module's work stays a finding of its own,
+   with taking the work out as its fix: merge it only with one that says the same. A finding on where that work writes
+   its result, or on how to do it better, is a different problem, since its fix keeps the misplaced work. Split a
+   finding that holds both.
 2. **Verify** — for every subagent finding, re-read the code it points at (the diff and enough of the file around it)
    and confirm the problem is really there. Drop any finding you cannot confirm: a false finding costs the reader more
-   than a missed one, since they must disprove it before moving on. At lite you found them by reading the code, so
-   skip this.
+   than a missed one, since they must disprove it before moving on. Confirm an Overreach finding by reading what the
+   module it names as the owner says it is for, not what the change says about it. At lite you found them by reading the
+   code, so skip this.
 3. **Check against the domain docs** — only now, after the review, read the glossary and the ADRs that touch the
    changed files' area, found where section 1 of `~/.claude/shared/domain-docs.md` says they live. In a repo with
    several contexts, don't ask which one applies: read the docs of every context the changed files fall in, as
@@ -154,8 +160,8 @@ Collect all findings — the subagents' reports or your own, and the Step 4 docu
 
 ## Output Format
 
-Reply with the findings only — no preamble, no walkthrough of the changes. Start with the reviewed root on its own
-line:
+Reply with the findings only — no preamble, no responsibility lines, no walkthrough of the changes. Start with the
+reviewed root on its own line:
 
 **Reviewed:** `<CHANGE_SET_ROOT>` (`<CURRENT_BRANCH>`) · depth `<depth>` · `<focuses that ran>`
 
@@ -164,4 +170,4 @@ risk surface after the depth when it set or lifted it (`depth full (risk: migrat
 
 If no findings are left, follow it with "Code review passed. No technical issues detected." and stop.
 
-Otherwise list every finding in the shape `~/.claude/skills/review-changes/references/finding.md` defines.
+Otherwise list every finding in the shape `~/.claude/shared/finding-shape.md` defines.

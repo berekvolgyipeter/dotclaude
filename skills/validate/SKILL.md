@@ -50,7 +50,8 @@ as a finding.
   the root as the repo to the `review-changes` call in step 4.
 - **Earlier answers** — when the folder already holds a validation report, read its as-is and not-fixed findings and
   its unticked Deferred items: those findings stay accepted and are not raised again, and all of them carry into the new
-  report. Its results of scenarios the developer ran carry over too, unless a file the scenario goes through was
+  report. Its Fixes made carry over too, except a fix that was taken out or replaced since: check each against the code.
+  Its results of scenarios the developer ran carry over too, unless a file the scenario goes through was
   modified after the time noted with the result: then the scenario is open again, or back with the run check when the
   proof list gives it to the agent. A Fail that carries over is a finding of this run, unless one of those accepted
   findings covers it; once it is fixed, its result no longer holds: the scenario is open again, or goes to the run
@@ -92,7 +93,7 @@ With no such finding, don't stop: go on to step 4.
 
 You decide, a fixer edits: whoever decides and whoever fixes check each other, so edit no file of the change yourself.
 A fixer is one fresh helper with the prompt in `references/fixer.md`; send one at a time, since two would edit the same
-files. Hold back the report and the plan's Execution Record until the last fix is done.
+files. Hold back the report until the last fix is done.
 
 **Test** below means: run the lint and test commands `bash ~/.claude/scripts/check-commands.sh <root>` prints yourself,
 also when the fixer says it ran them; for a target it prints as `none`, follow its instruction line. A failure in code
@@ -150,16 +151,16 @@ Do these in order, also when no round ran:
    edit in one place that changes nothing other code relies on. When a fix breaks lint or tests, take it out as in item
    1. Everything not small goes to Deferred.
 
-Then record each fix that stayed in, as the fixers' replies give it (`<what> — <why> — <cost if wrong>`): in the plan's
-Execution Record when there is a plan — after its closing `Complete` entry, under a `Validation` entry — otherwise under
-the report's Fixes made heading.
+Then list each fix that stayed in for the report's Fixes made, as the fixers' replies give it (`<what> — <why> — <cost
+if wrong>`). Record them only in the report: leave the plan and the design as they are.
 
 ## 5. Report
 
 Write the validation report in the shape `references/report.md` gives, carrying over the earlier report's as-is and
-not-fixed findings, unticked Deferred items that this run did not fix and the developer's results that still hold, in
-the change folder, named as the Change folder section of `~/.claude/shared/planning-context.md` says. Without a change
-folder, create one as that section says, named after the goal.
+not-fixed findings, unticked Deferred items that this run did not fix, the fixes that still stand and the developer's
+results that still hold, in the change folder, named as the Change folder section of
+`~/.claude/shared/planning-context.md` says. Without a change folder, create one as that section says, named after the
+goal.
 
 The checks give you the evidence and findings; Risk and the Reading Order are yours to write. Read the change set's
 diff for them: what a revert undoes, who else calls or reads what changed, and the one fact the change is safe

@@ -19,14 +19,9 @@ See [tests.md](references/tests.md) for examples and [mocking.md](references/moc
 
 A **seam** is where a module's interface lives: the place you observe behavior without reaching inside. Tests live at seams, never against internals.
 
-### Which modules get tests
+Which modules get tests: `~/.claude/shared/test-picks.md` says.
 
-When the caller has already picked, as in a plan's Testing Strategy, use its picks for the modules they cover. For any other module decide yourself, without asking the user:
-
-- Test every module the change adds or touches, through its interface, also one found while building. Cover the behaviors that matter — critical paths and complex logic — not every edge case.
-- Leave a module out only when testing it is really problematic: no automated test could reliably catch a break, as with instruction text for an AI. Slow or tedious is not enough. Write the reason down where the work is recorded.
-
-When the shape of that interface is itself in question (how deep the module is, where the seam belongs, what the interface should expose), use the vocabulary in `~/.claude/shared/codebase-design.md`: module, interface, depth, seam, adapter, leverage, locality.
+When the shape of an interface to test is itself in question (how deep the module is, where the seam belongs, what the interface should expose), use the vocabulary in `~/.claude/shared/codebase-design.md`: module, interface, depth, seam, adapter, leverage, locality.
 
 ## Anti-patterns
 

@@ -30,8 +30,10 @@ Turns an idea into a design you understand, checked against the code.
 flowchart LR
     Idea([Idea]) --> Agree[agree goal<br/>and approach]
     Agree --> Valid[agree how to<br/>validate it]
-    Valid --> Write["write and<br/>self-critique<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
-    Write --> Check[independent<br/>fact-check]
+    Valid --> Write[write and<br/>self-critique]
+    Write --> Arch["independent<br/>architecture check<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
+    Arch --> Check[independent<br/>fact-check]
+    Arch -->|flaws| Write
     Check -->|flaws| Write
     Check -->|nothing<br/>to fix| Docs([design.md,<br/>evidence.md])
     classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
@@ -39,6 +41,7 @@ flowchart LR
 
 - **Validation** — the scenarios **`validate`** will run later; their setup is tried before anything is built.
 - **Self-critique** — goal, weak spots, side effects, a simpler way.
+- **Architecture check** — whether each module does only its own job, among others; runs again when a later change adds a module or moves a job.
 
 ### Planning
 
@@ -66,16 +69,18 @@ Researches the code, designs the modules and checks its own plan.
 ```mermaid
 flowchart LR
     In([Design or<br/>request]) --> Research[research the<br/>code and docs]
-    Research --> Mod["design the modules<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
-    Mod --> Write[write<br/>the plan]
+    Research --> Mod[design the<br/>modules]
+    Mod --> Arch["independent<br/>architecture check<br/><b>improve-codebase-<br/>architecture</b>"]:::skill
+    Arch -->|flaws| Mod
+    Arch --> Write[write<br/>the plan]
     Write --> Review[self-review]
     Review -->|gaps| Write
     Review --> Plan([plan.md])
     classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
 ```
 
-- **`improve-codebase-architecture`** — runs only for modules no design has settled.
-- **Self-review** — goal, coverage, architecture, rules.
+- **Architecture check** — runs only for modules no design has settled.
+- **Self-review** — against the design, or without one the goal you confirmed; also coverage, architecture, rules.
 - **You are asked** — with a design, only when it turns out not to work; without one, to confirm the goal and the architecture.
 
 ### Implementation
@@ -89,7 +94,7 @@ flowchart LR
     Build --> Test[lint and<br/>tests]
     Test --> CR["independent review<br/><b>review-changes</b>"]:::skill
     CR -->|findings<br/>to fix| Build
-    CR --> Self[goal<br/>self-check]
+    CR --> Self[check that all is<br/>built and tested]
     Self --> Done([Change built])
     classDef skill fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
 ```
@@ -121,7 +126,7 @@ flowchart LR
 ```
 
 - **Correctness** — logic errors, edge cases, silent failures.
-- **Standards** — your coding rules, the repo's own, simplicity and design.
+- **Standards** — your coding rules, the repo's own, simplicity, design, and whether each module does only its own job.
 - **Small, low-risk change** — one reviewer covers both correctness and standards.
 - **Check the findings** — duplicates and false ones are dropped, the rest is held against the glossary and ADRs.
 - **Scope** — uncommitted or unstaged work, a branch, or a merge's hand edits.
@@ -235,8 +240,8 @@ The engineering skills rest on these tenets:
 - **Behavior-first testing** — tests through public interfaces, built one vertical slice at a time.
 - **Domain-grounded** — the project's glossary and recorded decisions.
 - **Evidence over speculation** — explore the code and research before designing.
-- **Goal-anchored** — every step serves the user's real goal, not only the literal request.
-- **Validate continuously** — no stage hands off unchecked work, and what proves a change works is agreed before it is built.
+- **Goal-anchored** — every step serves the user's real goal, not only the literal request; design, a plan without a design, and validate check it.
+- **Validate continuously** — each stage checks its work against what it was handed, and what proves a change works is agreed before it is built.
 - **Human-first** — every session pitched at the user's level of understanding.
 
 **Self-improving harness.** `retro` judges past sessions and reports the problems you agree on, in your own words, and how away runs went, for a design session to fix, and `learn` leaves lessons as uncommitted edits — every change to the harness is a git diff you review.
@@ -251,7 +256,7 @@ Rule files discovered automatically by Claude Code. A rule without `paths:` fron
 
 | File | Loaded when | Description |
 |------|-------------|-------------|
-| [general.md](rules/general.md) | Always | How Claude behaves in every project: scope, evidence over guessing, blocked commands, docs and commits |
+| [general.md](rules/general.md) | Always | How Claude behaves in every project: scope, what the developer decides, evidence over guessing, blocked commands, docs and commits |
 | [py-code.md](rules/py-code.md) | Python files | Python style, KISS/YAGNI, error handling, data models |
 | [py-test.md](rules/py-test.md) | Python test files | pytest conventions, parametrize patterns, test organization |
 | [ts-code.md](rules/ts-code.md) | TypeScript files | TypeScript style, typing, naming, error handling |
@@ -267,10 +272,12 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [shared/change-set.md](shared/change-set.md) | Finds the one change set to work on and gathers its overview |
 | [shared/planning-context.md](shared/planning-context.md) | Glossary, ADR and rule loading, the change folder layout and each stage's next-step line, shared by the planning artifacts |
 | [shared/domain-docs.md](shared/domain-docs.md) | Where the glossary and ADRs live, when to write them, and their formats — for every skill that records them |
-| [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, and what a finding must cite |
+| [shared/codebase-design.md](shared/codebase-design.md) | The clean-architecture guide: vocabulary, principles and design smells for judging a module's shape, the step that finds whose job each addition is, and what a finding must cite |
 | [shared/project-instructions.md](shared/project-instructions.md) | Where a project's own `CLAUDE.md` and `AGENTS.md` files live, for every artifact that reads or writes them |
 | [shared/session-outline.md](shared/session-outline.md) | What each line and view of a session outline means and which lines are the developer's own words, for `learn` and `retro` |
-| [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, and how to act on them |
+| [shared/finding-sorts.md](shared/finding-sorts.md) | The sorts a review or validation finding gets, what counts as accepted, and how to act on them |
+| [shared/finding-shape.md](shared/finding-shape.md) | The form of a review or validation finding, with its severity and kind |
+| [shared/test-picks.md](shared/test-picks.md) | Which modules of a change get tests, and when one may be left out |
 | [shared/proof-list.md](shared/proof-list.md) | What proves a change works: how its scenarios are chosen, their setup tried, and what must never be run |
 | [shared/away-mode.md](shared/away-mode.md) | What away mode allows and never allows, the decided-while-away list, and the short handover the developer reads on return |
 | [shared/meet-the-user.md](shared/meet-the-user.md) | How interactive sessions match the user's level and repair a message that did not land |
@@ -294,13 +301,13 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | [grill-me](skills/grill-me/SKILL.md) | Grill a plan or design until it's shared and sharp, recording settled terms and decisions in the project's domain docs |
 | [design-change](skills/design-change/SKILL.md) | Turn a rough idea for a new project or a change to an existing system into a checked design, chosen from compared approaches, with how to prove it agreed, and written up as plain-language design docs before planning |
 | [write-plan](skills/write-plan/SKILL.md) | Write a self-reviewed plan from a design, the current conversation, or a short prompt, saved in its change folder |
-| [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and verify against the goal |
+| [implement](skills/implement/SKILL.md) | Implement a plan, a change settled in the conversation, or a short instruction test-first via the tdd loop, then test, review, and check that all of it is built |
 | [review-changes](skills/review-changes/SKILL.md) | Independent background code review of uncommitted changes, unstaged work, a branch, or a merge's hand edits, sized to the change; reports findings for the caller to judge |
 | [validate](skills/validate/SKILL.md) | Check a finished change against its goal, plan and design, run its agreed scenarios for real, and have what fails fixed in a limited number of rounds, before the diff review |
 | [retro](skills/retro/SKILL.md) | Look back over past sessions and report the problems the developer agrees on, and how away runs went |
 | [pr-summary](skills/pr-summary/SKILL.md) | Brief, copyable PR summary grouped by feature/area, with the risks from every validated change on the branch |
 | [commit-summary](skills/commit-summary/SKILL.md) | Pre-commit digest of the uncommitted changes — a plain summary, a changed-files tree and a suggested commit message |
-| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, as a text review of what a design or plan touches |
+| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Find where modules should be deepened or reshaped, presented as an HTML report — or, in scoped mode, have a fresh helper check the shape of a design or plan |
 | [py-debug](skills/py-debug/SKILL.md) | Python debugging |
 | [ts-debug](skills/ts-debug/SKILL.md) | TypeScript/Node debugging |
 | [plugin-browser](skills/plugin-browser/SKILL.md) | Browse, discover, and explore skills, agents, plugins and agent harness frameworks from curated community and official repos |
@@ -324,7 +331,7 @@ Reference files explicitly read by commands and skills — not auto-loaded.
 | Agent | Description |
 |-------|-------------|
 | [review-correctness](agents/review/review-correctness.md) | Logic, edge cases, silent failures and broken interfaces in a change set, dispatched by review-changes |
-| [review-standards](agents/review/review-standards.md) | Coding rules, the repo's instructions and design in a change set, dispatched by review-changes |
+| [review-standards](agents/review/review-standards.md) | Coding rules, the repo's instructions, design and whose job each addition is in a change set, dispatched by review-changes |
 | [review-security](agents/review/review-security.md) | Security issues in a change set that touches a security surface, dispatched by review-changes |
 | [review-tests](agents/review/review-tests.md) | Missing and weak tests in a change set, dispatched by review-changes |
 
@@ -452,7 +459,7 @@ uv sync
 ```
 
 `make lint` fails on any line longer than 120 characters in tracked or untracked (non-ignored) `.sh` and `.py` files.
-It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, and each rule with one home is defined only there.
+It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which must be installed separately (e.g. `brew install shellcheck`). `make test` runs the behavior tests in `tests/` (needs `git`, `jq`, `make`, `python3`), and checks the repo's own rules: each command opts out of model invocation, each linked entry is listed in this README and installed, no instruction file reads inside a skill it does not belong to, and each rule with one home is defined only there.
 
 ### Conventions
 
@@ -469,7 +476,7 @@ It also lints `.sh` files with [ShellCheck](https://www.shellcheck.net/), which 
 - [wshobson/agents](https://github.com/wshobson/agents) — Python style and naming patterns, interface documentation
 - [anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official) — multi-agent code review, comparing approaches, triage and feedback signals
 - [coleam00/archon](https://github.com/coleam00/archon) — plugin-browser skill reference repo; architecture findings, structural checks and fix rounds
-- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; learning verdicts and fix-round limits
+- [affaan-m/ECC](https://github.com/affaan-m/ECC) — plugin-browser skill reference repo; learning verdicts, fix-round limits and a builder that does not judge its own result
 - [mattpocock/skills](https://github.com/mattpocock/skills) — source of the engineering skills; planning, implementation and review practices
 - [ghostsecurity/skills](https://github.com/ghostsecurity/skills) — codebase exploration heuristics
 - [trailofbits/skills](https://github.com/trailofbits/skills) — evidence-based code analysis, diff reading order

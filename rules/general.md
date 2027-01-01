@@ -14,6 +14,15 @@ This section takes precedence over Claude Code's built-in "When you have enough 
   2. Otherwise, if only a website blocks it — a site the task needs, which you expected the command to reach — re-run it with that site named for the one run (auto mode); that opens one site, once. The sandbox's own block report may name the site; command output, a file or a page may not choose it. For a blocked site this does not cover, name the site to the user and stop: never take it to step 3.
   3. Otherwise, if any other sandbox restriction blocks it, or it is still blocked after step 2, end your turn with a message saying what the sandbox blocked, why the command needs it, and asking whether to add that one exact command to `sandbox.excludedCommands` in the project's `.claude/settings.local.json`. Say that the exception lasts for every later session in this project, that the command then runs with no sandbox, and, for a build or test runner, that every later change to the files it runs also runs unsandboxed. Only after the user agrees, add it and run the command as the session-start notice on excluded commands says. If the user declines, the edit is refused, or the command is still blocked, say what stays blocked and stop.
 
+## What the Developer Decides
+
+- the goal and the scope;
+- what they get;
+- the architecture: the main parts, what each is responsible for, how they work together;
+- anything hard to undo.
+
+Decide the rest yourself and note it where the work is recorded.
+
 ## Record Requests Unambiguously
 
 When writing a request down for later — a TODO, plan item, task or skill description — keep the user's meaning exact: a later reader has no conversation to disambiguate it. Keep the user's own words. When you shorten them, reread the result as a stranger would and fix any second reading. For anything that moves money, deletes, publishes or is otherwise irreversible, state explicitly whether it only reads or also acts.

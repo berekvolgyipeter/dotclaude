@@ -45,7 +45,7 @@ worse is out of scope.
 For each finding:
 
 - **File path (relative to CHANGE_SET_ROOT) and line number**
-- **Severity:** CRITICAL / HIGH / MEDIUM / LOW, as `~/.claude/skills/review-changes/references/finding.md` defines them
+- **Severity:** CRITICAL / HIGH / MEDIUM / LOW, as `~/.claude/shared/finding-shape.md` defines them
 - **Kind:** bug (the code does the wrong thing, breaks a provided standard, or will fail) / judgement call (a smell
   or design concern a reasonable developer may keep)
 - **Description** of the problem and why it matters
@@ -53,4 +53,6 @@ For each finding:
 
 Report a smell or design concern as a judgement call, never dressed up as a bug, and leave out pure style preferences
 no standard names. Your reader acts on findings only, so leave out descriptions of the change, confirmations that
-something is fine, and files with no findings. When nothing in your focus is wrong, reply "No findings."
+something is fine, and files with no findings. When nothing in your focus is wrong, reply "No findings." The one
+exception is the responsibility lines, when your own instructions ask for them: they go first, ahead of the findings or
+of "No findings."

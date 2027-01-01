@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Implement a plan, a change settled in the conversation, or a short instruction test-first — load the context, sequence the work, build via the tdd red-green loop, test, review, and verify against the goal. Use for a change that warrants a review and a final check against its goal; for a single behavior or bug, use tdd.
+description: Implement a plan, a change settled in the conversation, or a short instruction test-first — load the context, sequence the work, build via the tdd red-green loop, test, and have it reviewed. Use for a change that warrants a review; for a single behavior or bug, use tdd.
 argument-hint: "[@plan-file | @change-folder | instruction]"
 hooks:
   Stop:
@@ -38,7 +38,7 @@ Size a bare instruction before building: scan the area it touches, then pick its
 - **Large** — cross-cutting, architectural decisions, or touching auth, payments or migrations. Recommend planning it with `write-plan` first, at the end of step 2; if the user chooses to plan, stop there.
 - **Anything between** — go on as below.
 
-Name the goal — what the user wants to be true once the work ships. Take it from the plan's Goal section or the conversation. Every later check is against it.
+Name the goal — what the user wants to be true once the work ships. Take it from the plan's Goal section or the conversation. It helps you build sensibly and judge the review's findings; give no verdict on whether it is reached.
 
 ## 2. Load
 
@@ -52,7 +52,7 @@ Before building, ask the user at most:
 - for a large instruction, whether to plan it first;
 - the goal, confirmed in one line, when it comes from a bare instruction or the conversation left it vague.
 
-When neither a plan nor the conversation picked the tests, pick them by "Which modules get tests" in the `tdd` skill.
+When neither a plan nor the conversation picked the tests, pick them by `~/.claude/shared/test-picks.md`.
 
 ## 3. Sequence
 
@@ -64,7 +64,7 @@ ULTRATHINK about dependencies and order:
 
 ## 4. Build
 
-Invoke the `tdd` skill and drive each seam to test through its red-green loop, one behavior at a time. Build the rest directly. Throughout, mirror the existing tests and patterns rather than inventing new ones, and run the type checker and the test files you touched regularly; the full suite runs in step 5. A module that appears mid-build gets its tests by the `tdd` skill's rule too.
+Invoke the `tdd` skill and drive each seam to test through its red-green loop, one behavior at a time. Build the rest directly. Throughout, mirror the existing tests and patterns rather than inventing new ones, and run the type checker and the test files you touched regularly; the full suite runs in step 5. A module that appears mid-build gets its tests by `~/.claude/shared/test-picks.md` too.
 
 **Scope.** Build only what was asked. Add a guard, retry, fallback, option or abstraction that neither the plan nor the request names only when leaving it out lets real harm through, or when adding it later would be expensive — stored data or its format, a public interface, money, security. Record each one you weigh and leave out as considered, not built. When you replace code whose callers are all in this repo, update the callers and delete the old version rather than keeping it as a wrapper.
 
@@ -77,7 +77,7 @@ Invoke the `tdd` skill and drive each seam to test through its red-green loop, o
 - **Large** — the Deciding Alone section of `~/.claude/shared/finding-sorts.md` says to ask first. Stop and ask the user before going on.
 - **Small** — any other, also one that changes an interface or a Key Decision of the plan. Adapt, and record it as a deviation.
 
-**Record.** Record each call you make for the user the moment you make it — a deviation, the answer to a deferred item, a skipped review finding, a module left untested, something considered and not built — as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan, otherwise in a list you give when the user asks. With a plan, writing it straight away also keeps the record if the session is cut short.
+**Record.** Record each call you make for the user the moment you make it — a deviation, the answer to a deferred item, a skipped review finding, a module left untested, something considered and not built — as `<what> — <why> — <cost if wrong>`: in the plan's Execution Record when there is a plan, otherwise in a list you give when the user asks. Record an answer the user gives during the build too, marked as theirs. With a plan, writing it straight away also keeps the record if the session is cut short.
 
 ## 5. Test and Lint
 
@@ -99,10 +99,10 @@ Review at most twice, so the review cannot loop.
 5. **Review the fixes** — only when item 3 fixed something. Invoke `review-changes` with `<root> unstaged`, sort and decide as in item 3, and rerun Test and Lint (step 5) after any fix; don't review again.
 6. **Stage the fixes:** `git -C <root> add -A`.
 
-## 7. Verify and Report
+## 7. Check and Report
 
-- Re-read the goal first and confirm the result reaches it; then confirm every requirement is met and nothing out of scope crept in.
+- Check the work against the plan, or without one against what the conversation settled or the request asks: every requirement is built, and nothing out of scope crept in.
 - Confirm every module the change touches has tests for the behaviors that matter, or its reason in writing.
 - Confirm each item the plan deferred to implementation got an answer.
-- With a plan, close its Execution Record with a `Complete` entry: the final test and lint results, and whether the goal is reached.
-- Report to the user whether the goal is reached. Beyond that, name only a requirement not met, a failed test, a module left untested and why, a real problem left unfixed, and a step only they can do; the other recorded calls stay in the record: say in one line where it is, or that you keep the list for when they ask. End the report with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says — `validate` checks the change against its goal independently and runs it for real.
+- With a plan, close its Execution Record with a `Complete` entry: the final test and lint results, and any requirement not built.
+- Report to the user that the change is built. Beyond that, name only a requirement not built, a failed test, a module left untested and why, a real problem left unfixed, and a step only they can do; the other recorded calls stay in the record: say in one line where it is, or that you keep the list for when they ask. End the report with the next-step line, as the Next-step line section of `~/.claude/shared/planning-context.md` says, without explaining it.

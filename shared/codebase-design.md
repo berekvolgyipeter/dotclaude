@@ -48,13 +48,13 @@ Each principle carries the questions to ask of a design, a plan or a change. Ask
 - **Depth is a property of the interface, not the implementation.** A deep module can be internally composed of small, mockable, swappable parts — they just aren't part of the interface. A module can have **internal seams** (private to its implementation, used by its own tests) as well as the **external seam** at its interface.
 - **Depth does not depend on how many files the module has.** How files and functions are sized inside it is clean code, set by coding rules and linters.
 - **A responsibility goes to the module that holds the knowledge it needs.** Decisions that change for different reasons are different responsibilities. If a module needs knowledge only its caller has, the decision belongs to the caller: the module returns its result and the caller acts on it. One decision lives in one module.
-- _Ask:_ Which decision does this module hide, and can it change without the interface changing? Does it hold the knowledge its responsibility needs?
+- _Ask:_ Which decision does this module hide, and can it change without the interface changing? Does it hold the knowledge its responsibility needs? Does it do or prepare work that is another module's responsibility?
 
 **3. A change stays local.**
 - _Ask:_ For the next likely change, how many modules need an edit? Must any two be kept in agreement by hand?
 
 **4. Modules that change often depend on modules that change rarely, not the reverse.**
-- _Ask:_ Which way does each dependency point? Does a core rule know about a tool, format or vendor that could be swapped?
+- _Ask:_ Which way does each dependency point? Does a core rule know about a tool, format or vendor that could be swapped? For each dependency: which part of the module's own responsibility fails without it?
 
 **5. Every module and seam earns its place.**
 - **The deletion test.** Imagine deleting the module. If complexity vanishes, the module wasn't hiding anything (it was a pass-through). If complexity reappears across N callers, the module was earning its keep.
@@ -83,6 +83,7 @@ Conditions about module shape, not the code inside a module. Each reads `**Name*
 - **Pass-Through Variable** — an input a module forwards without using → let the module that needs it get it directly.
 - **Duplicated Code** — one decision kept in agreement by hand in two places; name both, or there is no finding. Code that only looks alike is not one: duplication beats the wrong abstraction → give the decision one home both use.
 - **Feature Envy** — logic working mostly on another module's data → move it to the module that holds the data.
+- **Overreach** — a module does or prepares work that is another module's responsibility, or writes into what that module owns; name both modules and whose responsibility it is → leave it to its owner, and pass on only results.
 - **Divergent Change** — one module changed for different reasons → split it so each part changes for one reason.
 - **Shotgun Surgery** — one change spread over many modules → gather what changes together into one module.
 - **Temporal Decomposition** — modules split by the order of steps, so one decision shows up in several steps → split by the knowledge each module hides.
@@ -96,6 +97,17 @@ Conditions about module shape, not the code inside a module. Each reads `**Name*
 - **Misplaced Decision** — _needs the goal:_ a module deciding with knowledge only its caller has → return the result and let the caller decide.
 - **Unintended Trade-Off** — _needs the goal, with the qualities it names:_ a choice that hurts a named quality without saying so → choose again, or write the trade-off down.
 - **Overloaded Term** — _needs the glossary:_ one term with two meanings → give each meaning its own term.
+
+### Responsibility lines
+
+Only for a check whose instructions name this section. Do it first, and put the lines at the top of your reply: one for each module the design, plan or change adds or changes, an instruction file such as a skill included.
+
+`<module> — <its responsibility before the change> — <each thing the change makes it do: whose responsibility that work is> — <each thing it now writes into: which module owns that>`
+
+- A module's responsibility is what the repo says it is for today. Only a new module takes it from the work under review.
+- Find the owner of each thing by reading what the repo's other modules say they are for. The module itself is the owner only where its responsibility before the change covers the thing; otherwise it is the module whose responsibility the thing serves.
+- Judge who should do the work apart from who owns what it writes into: moving the result elsewhere leaves misplaced work misplaced.
+- Where the owner is another module, report Overreach, also when the work under review assigns it there itself: text that agrees with itself is not a reason. Give each misplaced job a finding of its own, apart from one on writing into what another module owns. Its fix is to take the job out of this module and leave it to its owner, not to document it better, time it better or record its result elsewhere.
 
 ### Findings
 

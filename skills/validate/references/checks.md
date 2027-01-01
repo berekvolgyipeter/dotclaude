@@ -45,7 +45,7 @@ Placeholders — replace each with its value or text:
 
   > Skip files under `.claude/plans/`: they are documents, not the change. In the plan, ignore its Execution Record:
   > it is the author's notes, not the agreement. Write each finding in the shape
-  > `~/.claude/skills/review-changes/references/finding.md` defines, and add no preamble and no summary of the
+  > `~/.claude/shared/finding-shape.md` defines, and add no preamble and no summary of the
   > change. Before you report a finding, re-read the code or output behind it and drop it if you cannot confirm it.
   > With no findings, write "No findings."
 

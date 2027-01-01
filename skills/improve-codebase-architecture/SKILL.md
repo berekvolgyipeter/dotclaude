@@ -7,19 +7,31 @@ description: Find where a codebase's modules should be deepened or reshaped, jud
 
 Surface architectural friction and propose where modules should be **deepened** (a shallow module turned into a deep one) or **reshaped** (a responsibility, dependency or seam moved to where it belongs). The aim is testability and AI-navigability.
 
+## Scoped mode
+
+When invoked on a design or plan rather than the whole codebase, a fresh helper does the check, since an author tends to clear their own design. Your part is only to brief it and pass on its reply; skip the rest of this skill.
+
+Send one fresh `general-purpose` helper exactly this prompt with the placeholders filled in. Add nothing of this session's reasoning, no reasons behind the design and no hint of what you expect: it would anchor the helper to the author's blind spots.
+
+> Read `~/.claude/skills/improve-codebase-architecture/references/scoped-check.md` and follow it exactly.
+>
+> Under check: {{WORK}}
+> Goal: {{GOAL}}
+> Builds on: {{DESIGN}}
+> Repo: {{REPO}}
+
+- `{{WORK}}` — the paths of the design docs or the plan, or their text while no file holds them.
+- `{{GOAL}}` — the goal, word for word.
+- `{{DESIGN}}` — the paths of the design docs a plan builds on, or "None".
+- `{{REPO}}` — the root of each repo it touches.
+
+Wait for its reply and give it to the calling skill as it is: a responsibility line for each module, then the findings or "No findings." When no helper can start, say that the architecture check did not run, and never judge in its place.
+
 ## Vocabulary
 
 Read `~/.claude/shared/codebase-design.md`, the clean-architecture guide: its vocabulary, its principles with their questions, its design smells and its Findings section. Use its terms exactly in every suggestion, and judge by all of it.
 
 This skill is _informed_ by the project's domain model. The domain language gives names to good seams; ADRs record decisions the skill should not re-litigate.
-
-## Scoped mode
-
-When invoked on a design or plan rather than the whole codebase, review only what it touches, then stop:
-
-1. Read the design or plan, its goal, and the glossary and ADRs in its area, found where section 1 of `~/.claude/shared/domain-docs.md` says. Write no domain docs in this mode — the calling skill owns them.
-2. Explore only the modules it builds or modifies, their direct callers, and the closest existing modules of the same kind, with an Explore agent as in step 1 below — without step 1's domain-docs question or its scan of the commit history.
-3. Reply in text — no HTML report, no grilling loop. For each finding: the modules involved, the friction and what it rests on, the change (deepen or reshape), its recommendation strength (`Strong`, `Worth exploring`, `Speculative`), and what the design should do about it — take it now because the change touches it anyway, avoid making it worse, or leave it for later. Lead with the smells the design itself adds and the places where it departs from the existing modules of the same kind. Reply "no findings" when there are none.
 
 ## Process
 

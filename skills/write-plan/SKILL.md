@@ -36,7 +36,7 @@ If there is no input at all, ask what to plan and stop.
 
 Plan one repo at a time. When the change spans several repos, plan only the repo the request names, or ask which one first, and work from that repo's design doc and evidence file.
 
-Whatever the input, name its goal — what the user wants to be true once the work ships. Take it from the design docs' Goal section or the conversation; for a bare request, draft it. The plan is judged against it.
+Whatever the input, name its goal — what the user wants to be true once the work ships. Take it from the design docs' Goal section or the conversation; for a bare request, draft it. With a design, the plan is measured against the design; without one, against the goal the user confirmed.
 
 ## Step 2 — Research
 
@@ -50,14 +50,14 @@ Whatever the input, name its goal — what the user wants to be true once the wo
 
 ULTRATHINK about the design, in the vocabulary and by the principles of the clean-architecture guide, `~/.claude/shared/codebase-design.md`. Sketch the modules to build or modify, each with its responsibility, looking actively for deep modules — a lot of behaviour behind a small interface that rarely changes. Apply the deletion test to each: if deleting it would make complexity reappear across its callers, it earns its keep; if complexity just vanishes, it was a pass-through. Name seams in the glossary's language and don't re-litigate ADRs. Decide where each module lives: keep what changes together in one folder (locality) — a layout that scatters a module makes every later change harder. Follow the repo's existing folder layout where it already does this; where it doesn't (a flat folder of many files, or one concept split across folders by type), give the new module its own folder rather than adding to the problem, and leave the existing files where they are.
 
-When no design came first, or the plan adds or reshapes modules beyond the design (whose own modules already had their architecture review), invoke the `improve-codebase-architecture` skill in scoped mode on the sketch, and fold its findings into the module split.
+When no design came first, or the plan adds or reshapes modules beyond the design (whose own modules already had their architecture review), invoke the `improve-codebase-architecture` skill in scoped mode on the sketch as text — each module with its responsibility and interface, without your reasons — and fold its findings into the module split.
 
 What you may ask depends on the input:
 
-- **With a design** — nothing, unless your research shows that the design does not work. Then say what breaks, recommend a way out, and write the user's answer into the design doc.
+- **With a design** — nothing, unless your research or the architecture check shows that the design does not work. Then say what breaks, recommend a way out, and write the user's answer into the plan's Key Decisions, as theirs and as a departure from the design; an answer you took for them while away mode is on goes in as your own. Leave the design docs as they are.
 - **Without one** — confirm the goal you drafted, then the architecture. Skip what the conversation already settled.
 
-Decide everything else yourself and write it in the plan, tests included: "Which modules get tests" in `~/.claude/skills/tdd/SKILL.md` says which.
+Decide everything else yourself and write it in the plan, tests included: `~/.claude/shared/test-picks.md` says which modules get them.
 
 ## Step 4 — Write
 
@@ -69,7 +69,7 @@ With a design, follow the template's rule for plans that build on one.
 
 Check the draft and fix every issue in place before saving:
 
-1. **Goal** — the plan reaches the goal from the design or the conversation, not only the literal request.
+1. **Measure** — with a design, the plan builds what the design settled, departing from it only where the user decided so, or you did for them while away mode is on; without one, it reaches the goal the user confirmed, not only the literal request.
 2. **Coverage** — every requirement maps to a module or decision, and every module in the Module Map has tests in Testing Strategy or is listed there as left out, with why.
 3. **Layout** — each module's location keeps its pieces together, following the repo's existing layout where that layout does; new folders appear in Output Structure.
 4. **Architecture** — the clean-architecture guide's questions, asked of each module in the Module Map, turn up nothing left to fix.

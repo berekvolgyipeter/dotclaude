@@ -46,11 +46,13 @@ restructuring. Refactoring happens in code review, so this is where those signs 
    - **Duplication** — the change adds a helper, module, doc or rule the repo already has.
 
    Each is a judgement call unless a standard requires it; name the existing one the change should follow or reuse.
-4. **Design smells** — the shape of the changed modules. Read `~/.claude/shared/codebase-design.md` and check each
-   changed module against each of its design smells in turn, since one that already has a finding can show another.
-   Skip those marked as needing the goal or the glossary, which you do not have, and follow its Findings section. A
-   case Dead code or Duplication reports is not reported again as Hypothetical Seam or Duplicated Code.
-5. **Code smells** — the baseline below, matched against the diff.
+4. **Whose job it is** — do the Responsibility lines section of `~/.claude/shared/codebase-design.md` for each changed
+   module, before you judge its design smells. The lines open your reply.
+5. **Design smells** — the shape of the changed modules. Read the same guide in full and check each changed module
+   against each of its design smells in turn, since one that already has a finding can show another. Skip those marked
+   as needing the goal or the glossary, which you do not have, and follow its Findings section. A case Dead code or
+   Duplication reports is not reported again as Hypothetical Seam or Duplicated Code.
+6. **Code smells** — the baseline below, matched against the diff.
 
 ## Code Smell Baseline
 

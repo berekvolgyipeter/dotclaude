@@ -21,5 +21,5 @@ session's work — the reviewer must judge the code independently, and anything 
 Then say the review is running and stop; continue with whatever the user asks meanwhile.
 
 When the review arrives, relay it as is — the findings in the shape
-`~/.claude/skills/review-changes/references/finding.md` defines, a list of candidates, no changes, a request to name
+`~/.claude/shared/finding-shape.md` defines, a list of candidates, no changes, a request to name
 the base branch, no merge to review, a merge stop with its reason, or a passed review.

@@ -65,7 +65,7 @@ For a new project with no code yet, skip the steps and design doc sections about
   not the obvious one — then weigh what each gains against the complexity it adds, and recommend the one whose benefit
   is best worth it; on a close call, the simpler one. Laying them out first keeps the first idea from winning by
   default. The others go into Not now, each with why.
-- Settle with the user everything under "What the developer decides" in `~/.claude/output-styles/lean.md`, since
+- Settle with the user everything under "What the Developer Decides" in `~/.claude/rules/general.md`, since
   planning won't ask again. Decide the rest yourself.
 - Start from the smallest design that reaches the goal; add a part only when you can
   name the problem it solves and that problem is worth the added complexity.
@@ -117,6 +117,7 @@ Keep it for humans:
 - Every implementation detail found along the way goes into the evidence file of the repo it is about, with
   `file:line` evidence. Nothing found is lost; the design doc just does not carry it. Name a secret or personal record
   by its variable or kind, never its value: these files are shared.
+- When the user decides to keep a flaw of module shape, name that flaw as a cost in the decision's reason.
 - Record each decision in the design doc when it is made, so the document is always current. Remove what a later
   decision made stale; do not leave both versions.
 - When a design is dropped, move its documents to an `archived/` folder instead of deleting them.
@@ -139,8 +140,10 @@ After every design change, before the user has to ask, run this review:
 - **Premortem:** "It is six months later and this failed. Why?" Name the most likely cause and the smallest check
   that would catch it now.
 - **Clean-architecture guide:** ask each of the guide's questions of the modules in the module table.
-- **Architecture:** once, in the first round after the design has settled, invoke `improve-codebase-architecture` in
-  scoped mode on the modules the design touches, and treat its findings as findings of that round.
+- **Architecture:** in the first round after the design has settled, invoke `improve-codebase-architecture` in scoped
+  mode on the design docs, and treat its findings as findings of that round. Do it again whenever a later change to the
+  design adds a module or moves a responsibility, also a change that the fact-check in step 6 led to: the earlier
+  check judged a different shape.
 
 Fix the flaws you find alone and update the design doc. Bring the user only those the Deciding Alone section of
 `~/.claude/shared/finding-sorts.md` says to ask about first, worst first, each with the fix you recommend, and record
@@ -172,15 +175,15 @@ If two validation rounds bring findings but nothing actionable, stop validating.
 ### 7. Hand off
 
 The design is ready when the user has settled the architecture, the design docs have no open questions, the last
-critique round found nothing to fix, the validation is applied, and the user has agreed the proof list, with the setup
-of every agent scenario tried or marked "Untried:". Then check understanding: write back a short
-summary — goal, who it serves, what success looks like, the key constraints, the qualities that matter,
-what is out of scope — and ask the user to confirm it. Only an explicit "yes" counts; "sounds good" or "whatever you
-think" means something is still unclear, so ask which part. Write the confirmed summary into each design doc's Goal
-section, so later stages read it there. While away mode is on, skip the confirmation: write the summary into each Goal
-section marked "Not confirmed by the developer", and record that in the decided-while-away list. The design docs and
-the evidence file are the deliverable; end the final reply with the next-step line, as the Next-step line section of
-`~/.claude/shared/planning-context.md` says.
+critique round found nothing to fix, the architecture check has seen the modules as they are now, the validation is
+applied, and the user has agreed the proof list, with the setup of every agent scenario tried or marked "Untried:". Then
+check understanding: write back a short summary — goal, who it serves, what success looks like, the key constraints, the
+qualities that matter, what is out of scope — and ask the user to confirm it. Only an explicit "yes" counts; "sounds
+good" or "whatever you think" means something is still unclear, so ask which part. Write the confirmed summary into each
+design doc's Goal section, so later stages read it there. While away mode is on, skip the confirmation: write the
+summary into each Goal section marked "Not confirmed by the developer", and record that in the decided-while-away list.
+The design docs and the evidence file are the deliverable; end the final reply with the next-step line, as the Next-step
+line section of `~/.claude/shared/planning-context.md` says.
 
 ## Working practices
 
